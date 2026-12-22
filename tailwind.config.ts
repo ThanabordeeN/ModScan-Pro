@@ -11,6 +11,9 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: [
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "SF Pro Text",
           "var(--font-ibm-plex-sans-thai)",
           "var(--font-ibm-plex-sans)",
           "Inter",
@@ -20,9 +23,9 @@ const config: Config = {
           "sans-serif",
         ],
         mono: [
+          "SF Mono",
           "var(--font-ibm-plex-mono)",
           "JetBrains Mono",
-          "IBM Plex Mono",
           "ui-monospace",
           "monospace",
         ],
@@ -46,6 +49,7 @@ const config: Config = {
         instrument: "var(--radius-md)",
         "instrument-sm": "var(--radius-sm)",
         "instrument-lg": "var(--radius-lg)",
+        "instrument-full": "9999px",
       },
       boxShadow: {
         instrument: "var(--shadow-instrument)",

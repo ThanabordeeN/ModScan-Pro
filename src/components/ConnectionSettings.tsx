@@ -81,13 +81,13 @@ export default function ConnectionSettings({
         </h2>
 
         <div className="flex items-center gap-2">
-          <div className="flex rounded-instrument border border-app-border overflow-hidden">
+          <div className="inline-flex p-0.5 rounded-instrument-sm bg-slate-100 dark:bg-white/5 border border-app-border">
             <button
               onClick={() => setConnection({ ...connection, type: "serial" })}
-              className={`px-3 py-1.5 text-sm font-medium transition-colors ${
+              className={`px-3 py-1 rounded-[6px] text-xs font-medium transition-all ${
                 connection.type === "serial"
-                  ? "bg-instrument-accent text-white"
-                  : "bg-app-surface text-app-muted hover:bg-app-muted/10"
+                  ? "bg-app-surface text-app-text shadow-sm"
+                  : "text-app-muted hover:text-app-text"
               }`}
               disabled={disabled}
             >
@@ -95,10 +95,10 @@ export default function ConnectionSettings({
             </button>
             <button
               onClick={() => setConnection({ ...connection, type: "tcp" })}
-              className={`px-3 py-1.5 text-sm font-medium transition-colors ${
+              className={`px-3 py-1 rounded-[6px] text-xs font-medium transition-all ${
                 connection.type === "tcp"
-                  ? "bg-instrument-accent text-white"
-                  : "bg-app-surface text-app-muted hover:bg-app-muted/10"
+                  ? "bg-app-surface text-app-text shadow-sm"
+                  : "text-app-muted hover:text-app-text"
               }`}
               disabled={disabled}
             >

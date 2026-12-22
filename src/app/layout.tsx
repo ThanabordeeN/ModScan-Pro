@@ -56,31 +56,30 @@ export default function RootLayout({
                       <div className="flex-1 flex flex-col min-w-0">
                         {/* Mobile spacer for top bar */}
                         <div className="lg:hidden h-14" />
-                        <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-8">
+                        <main className="flex-1 max-w-6xl w-full mx-auto px-6 lg:px-10 py-8">
                           {children}
                         </main>
                         <UpdateNotification />
-                        <footer className="border-t border-app-border mt-auto bg-app-surface backdrop-blur-sm">
-                          <div className="max-w-5xl mx-auto px-4 py-6">
-                            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                        <footer className="border-t border-app-border mt-auto bg-app-surface/70 backdrop-blur-md">
+                          <div className="max-w-6xl mx-auto px-6 lg:px-10 py-4">
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
                               <div className="flex items-center gap-2">
                                 <img
                                   src="/logo.png"
-                                  alt="Logo"
-                                  className="w-6 h-6 opacity-50"
+                                  alt="ModScan"
+                                  className="w-5 h-5 opacity-75"
                                 />
-                                <span className="text-sm font-bold text-app-text">
-                                  ModScan Pro Community
+                                <span className="text-xs font-medium text-app-text">
+                                  ModScan Community
                                 </span>
                               </div>
-                              <p className="text-xs text-app-muted text-center md:text-right">
-                                Open Source Edition <br className="md:hidden" />
+                              <p className="text-xs text-app-muted">
                                 © {new Date().getFullYear()} NounX Lab ·{" "}
                                 <a
                                   href="https://modscan.nounxlab.com"
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="hover:text-app-text transition-colors underline decoration-app-border"
+                                  className="hover:text-app-text transition-colors"
                                 >
                                   modscan.nounxlab.com
                                 </a>

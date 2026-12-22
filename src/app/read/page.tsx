@@ -313,8 +313,8 @@ export default function ReadPage() {
                   }`}
                 >
                   {deviceExists && (
-                    <div className="absolute top-0 right-0 p-1.5 bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 rounded-instrument-bl-lg">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    <div className="absolute top-2 right-2 text-instrument-ok">
+                      <CheckCircle2 className="w-4 h-4" />
                     </div>
                   )}
                   <div className={`w-8 h-8 instrument-panel border-instrument-accent/20 flex items-center justify-center mb-3 ${deviceExists ? "bg-app-muted/10 text-app-muted" : "bg-instrument-accent/5 text-instrument-accent"}`}>
@@ -370,7 +370,7 @@ export default function ReadPage() {
           <button
             onClick={() => addCard()}
             disabled={polling}
-            className="flex items-center gap-2 px-4 py-2 instrument-input bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors text-sm font-medium disabled:opacity-50"
+            className="instrument-button flex items-center gap-2 disabled:opacity-50"
           >
             <Plus className="w-4 h-4" />
             {t("dashboard_add_card")}
@@ -380,7 +380,7 @@ export default function ReadPage() {
             <button
               onClick={startPolling}
               disabled={!isConnectionReady || cards.length === 0}
-              className="flex items-center gap-2 px-5 py-2 instrument-input instrument-accent hover:instrument-accent transition-colors text-sm font-medium disabled:opacity-50"
+              className="instrument-button-primary flex items-center gap-2 disabled:opacity-50"
             >
               <Play className="w-4 h-4" />
               {t("dashboard_start_polling")}
@@ -388,7 +388,7 @@ export default function ReadPage() {
           ) : (
             <button
               onClick={stopPolling}
-              className="flex items-center gap-2 px-5 py-2 instrument-input bg-red-600 hover:bg-red-700 transition-colors text-sm font-medium"
+              className="h-9 px-4 rounded-instrument-sm bg-red-600 hover:bg-red-700 text-white flex items-center gap-2 text-[13px] font-semibold transition-colors"
             >
               <Square className="w-4 h-4" />
               {t("dashboard_stop_polling")}

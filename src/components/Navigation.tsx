@@ -140,26 +140,26 @@ export default function Navigation() {
 
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col h-screen sticky top-0 border-r border-app-border bg-app-surface transition-all duration-300 ${collapsed ? "w-16" : "w-56"}`}
+        className={`hidden lg:flex flex-col h-screen sticky top-0 border-r border-app-border bg-app-surface/85 backdrop-blur-xl transition-all duration-200 ${collapsed ? "w-16" : "w-60"}`}
       >
         {/* Logo */}
-        <div className="p-4 border-b border-app-border">
+        <div className="px-4 py-3.5 border-b border-app-border">
           <Link
             href="/"
             className={`flex items-center gap-2.5 hover:opacity-80 transition-opacity ${collapsed ? "justify-center" : ""}`}
           >
             <img
               src="/logo.png"
-              alt="ModScan Pro"
-              className="w-8 h-8 flex-shrink-0"
+              alt="ModScan"
+              className="w-7 h-7 flex-shrink-0 rounded-md"
             />
             {!collapsed && (
               <div className="flex flex-col">
-                <span className="text-sm font-bold text-app-text leading-tight">
-                  ModScan Pro
+                <span className="text-sm font-semibold text-app-text leading-tight tracking-tight">
+                  ModScan
                 </span>
-                <span className="text-[9px] text-instrument-accent font-semibold tracking-wider uppercase">
-                  COMMUNITY EDITION
+                <span className="text-[10px] text-app-muted font-medium">
+                  Community Edition
                 </span>
               </div>
             )}
@@ -167,7 +167,7 @@ export default function Navigation() {
         </div>
 
         {/* Nav Items */}
-        <nav className="flex-1 p-3 flex flex-col gap-1 overflow-y-auto">
+        <nav className="flex-1 p-2.5 flex flex-col gap-0.5 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href;
@@ -175,10 +175,10 @@ export default function Navigation() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-instrument-sm text-sm font-medium transition-all duration-200 ${
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-instrument-sm text-[13px] font-medium transition-colors ${
                   isActive
-                    ? "bg-app-text text-app-surface shadow-instrument"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/50"
+                    ? "bg-instrument-accent/12 text-instrument-accent"
+                    : "text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5"
                 } ${collapsed ? "justify-center" : ""}`}
                 title={collapsed ? item.label : undefined}
               >
@@ -190,89 +190,89 @@ export default function Navigation() {
         </nav>
 
         {/* Bottom Actions */}
-        <div className="p-3 border-t border-app-border">
-          <div className="flex flex-col gap-1">
+        <div className="p-2.5 border-t border-app-border">
+          <div className="flex flex-col gap-0.5">
             {isElectron() && (
               <>
                 <button
                   onClick={() => updateAPI.check()}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-instrument-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all text-xs"
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
                   title="Check for Updates"
                 >
-                  <RefreshCw className="w-4 h-4 flex-shrink-0" />
+                  <RefreshCw className="w-3.5 h-3.5 flex-shrink-0" />
                   {!collapsed && <span>Update</span>}
                 </button>
                 <button
                   onClick={() => windowAPI.openNew()}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-instrument-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all text-xs"
+                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
                   title={t("nav_new_window")}
                 >
-                  <AppWindow className="w-4 h-4 flex-shrink-0" />
+                  <AppWindow className="w-3.5 h-3.5 flex-shrink-0" />
                   {!collapsed && <span>New Window</span>}
                 </button>
               </>
             )}
             <button
               onClick={toggleDemoMode}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-instrument-sm transition-all text-xs ${
+              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm transition-colors text-xs font-medium ${
                 demoMode
-                  ? "bg-instrument-accent text-white shadow-sm"
-                  : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/50"
+                  ? "bg-instrument-accent/12 text-instrument-accent"
+                  : "text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5"
               } ${collapsed ? "justify-center" : ""}`}
               title={demoMode ? "Hide Demo Devices" : "Show Demo Devices"}
             >
-              <FlaskConical className="w-4 h-4 flex-shrink-0" />
+              <FlaskConical className="w-3.5 h-3.5 flex-shrink-0" />
               {!collapsed && <span>Demo Devices</span>}
             </button>
             <button
               onClick={toggleTheme}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-instrument-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all text-xs"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
               title={theme === "light" ? "Switch to Dark" : "Switch to Light"}
             >
               {theme === "light" ? (
-                <Moon className="w-4 h-4 flex-shrink-0" />
+                <Moon className="w-3.5 h-3.5 flex-shrink-0" />
               ) : (
-                <Sun className="w-4 h-4 flex-shrink-0" />
+                <Sun className="w-3.5 h-3.5 flex-shrink-0" />
               )}
               {!collapsed && (
-                <span>{theme === "light" ? "Dark" : "Light"}</span>
+                <span>{theme === "light" ? "Dark Mode" : "Light Mode"}</span>
               )}
             </button>
             <button
               onClick={toggleLanguage}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-instrument-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all text-xs"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
               title="Switch Language"
             >
-              <Languages className="w-4 h-4 flex-shrink-0" />
+              <Languages className="w-3.5 h-3.5 flex-shrink-0" />
               {!collapsed && <span className="uppercase">{language}</span>}
             </button>
             <button
               onClick={() => setSupportOpen(true)}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-instrument-sm text-rose-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-all text-xs"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
               title="Support the Project"
             >
-              <Heart className="w-4 h-4 flex-shrink-0" />
+              <Heart className="w-3.5 h-3.5 flex-shrink-0" />
               {!collapsed && <span>Support</span>}
             </button>
             <a
               href="https://discord.gg/kBD4uD2XtH"
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-instrument-sm text-indigo-500 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all text-xs"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
               title="Join Discord"
             >
-              <MessageCircle className="w-4 h-4 flex-shrink-0" />
+              <MessageCircle className="w-3.5 h-3.5 flex-shrink-0" />
               {!collapsed && <span>Discord</span>}
             </a>
             <button
               onClick={() => setCollapsed(!collapsed)}
-              className="w-full flex items-center gap-2 px-3 py-2 rounded-instrument-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all text-xs"
+              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
               title={collapsed ? "Expand" : "Collapse"}
             >
               {collapsed ? (
-                <ChevronRight className="w-4 h-4 flex-shrink-0" />
+                <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" />
               ) : (
-                <ChevronLeft className="w-4 h-4 flex-shrink-0" />
+                <ChevronLeft className="w-3.5 h-3.5 flex-shrink-0" />
               )}
               {!collapsed && <span>Collapse</span>}
             </button>

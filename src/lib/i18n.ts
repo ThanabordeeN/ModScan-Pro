@@ -369,15 +369,15 @@ export const i18n = {
     diag_export_error: "ข้อผิดพลาด:",
 
     // Home Page - What's New
-    whats_new_title: "มีอะไรใหม่ใน v1.1.0",
-    whats_new_diag_title: "Register Diagnostics",
-    whats_new_diag_desc: "แผงวินิจฉัยรายการ Register พร้อมวัด Latency รายอุปกรณ์ เพื่อแยกแยะปัญหาได้รวดเร็วขึ้น",
-    whats_new_float_title: "แก้ไข Float64 DCBA",
-    whats_new_float_desc: "แก้ไขการเรียงลำดับ Byte สำหรับการอ่านค่า float64 แบบ DCBA ให้ถูกต้อง",
-    whats_new_exception_title: "แจ้งเตือน Polling Exception",
-    whats_new_exception_desc: "Exception ระหว่าง Polling จะแสดงต่อผู้ใช้แทนที่จะถูกซ่อนไว้เงียบ ๆ",
-    whats_new_sponsor_title: "แก้ไขหน้าสนับสนุน",
-    whats_new_sponsor_desc: "คืนค่า QR PromptPay และตั้งค่าภาษาเริ่มต้นเป็นภาษาอังกฤษ",
+    whats_new_title: "มีอะไรใหม่ใน v1.2.0",
+    whats_new_diag_title: "Register Map & Device Profiles",
+    whats_new_diag_desc: "นำเข้า/ส่งออก Register Map (CSV/JSON) พร้อมคลังโปรไฟล์มิเตอร์ SDM630, PM5000, M4M, DTSU666, APM",
+    whats_new_float_title: "Custom Scaling & Engineering Units",
+    whats_new_float_desc: "กำหนด Scale, Offset และหน่วยวิศวกรรมในแต่ละ Card พร้อมพล็อตกราฟตามค่าที่สเกลแล้ว",
+    whats_new_exception_title: "Commissioning Report",
+    whats_new_exception_desc: "สร้างรายงานส่งมอบงาน HTML/Print PDF และ CSV พร้อมสรุป KPI และช่องลงนามอัตโนมัติ",
+    whats_new_sponsor_title: "Session Snapshots & Comparison",
+    whats_new_sponsor_desc: "บันทึกและเปรียบเทียบ Snapshot ระหว่างวันติดตั้งและวันบำรุงรักษา (PM) พร้อมอัปเดตแบรนด์ NounX Lab",
   },
   en: {
     // Navigation
@@ -743,15 +743,15 @@ export const i18n = {
     diag_export_error: "Error:",
 
     // Home Page - What's New
-    whats_new_title: "What's New in v1.1.0",
-    whats_new_diag_title: "Register Diagnostics",
-    whats_new_diag_desc: "Per-register diagnostic panel with per-device latency tracking for faster fault isolation",
-    whats_new_float_title: "Float64 DCBA Fix",
-    whats_new_float_desc: "Corrected byte-order handling for DCBA float64 register reads",
-    whats_new_exception_title: "Polling Error Surfacing",
-    whats_new_exception_desc: "Polling exceptions now propagate to the user instead of silently failing",
-    whats_new_sponsor_title: "Sponsor Page Fix",
-    whats_new_sponsor_desc: "Restored PromptPay QR code and fixed default language to English",
+    whats_new_title: "What's New in v1.2.0",
+    whats_new_diag_title: "Register Map & Device Profiles",
+    whats_new_diag_desc: "CSV/JSON register map import/export and built-in profiles for SDM630, PM5000, M4M, DTSU666, and APM",
+    whats_new_float_title: "Custom Scaling & Engineering Units",
+    whats_new_float_desc: "Configure per-card Scale, Offset, and Engineering Units with scaled live trend charts",
+    whats_new_exception_title: "Automated Commissioning Report",
+    whats_new_exception_desc: "Export printable HTML/PDF and CSV handover reports with KPIs and acceptance sign-off",
+    whats_new_sponsor_title: "Session Comparison & NounX Lab",
+    whats_new_sponsor_desc: "Capture & compare baseline vs PM diagnostic snapshots, plus full NounX Lab branding",
   },
 };
 

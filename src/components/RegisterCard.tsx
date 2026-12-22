@@ -36,6 +36,7 @@ import {
   DECODE_FORMAT_OPTIONS,
   BYTE_ORDER_OPTIONS,
   FORMAT_LABELS,
+  applyScaling,
 } from "@/types/dashboard";
 import type { DashboardStatus } from "@/lib/electron-api";
 
@@ -77,6 +78,10 @@ export default function RegisterCard({
 
   const decodeFormat = card.decodeFormat || "raw";
   const byteOrder = card.byteOrder || "ABCD";
+  const scaleFactor = card.scaleFactor ?? 1;
+  const scaleOffset = card.scaleOffset ?? 0;
+  const unit = card.unit || "";
+  const hasCustomScaling = scaleFactor !== 1 || scaleOffset !== 0 || unit.trim().length > 0;
   const regCount = FORMAT_REGISTER_COUNT[decodeFormat];
 
   const hasData = result?.success && result.data && result.data.length > 0;
@@ -100,11 +105,12 @@ export default function RegisterCard({
       // Single-register format: one cell per register
       for (let i = 0; i < data.length; i++) {
         const decoded = decodeRegisters([data[i]], decodeFormat, byteOrder);
+        const scaled = applyScaling(decoded.numericValue, decodeFormat, scaleFactor, scaleOffset, unit);
         cells.push({
           val: data[i],
           regIdx: i,
           regAddr: card.registerAddress + i,
-          displayValue: decoded.display,
+          displayValue: scaled.display ?? decoded.display,
           formatBadge: decodeFormat !== "raw" ? FORMAT_LABELS[decodeFormat]?.replace(/^\w+\s/, "") : undefined,
         });
       }
@@ -115,28 +121,30 @@ export default function RegisterCard({
         if (chunk.length < regCount) {
           // Partial final chunk — show raw values
           for (let j = 0; j < chunk.length; j++) {
+            const scaled = applyScaling(chunk[j], "raw", scaleFactor, scaleOffset, unit);
             cells.push({
               val: chunk[j],
               regIdx: i + j,
               regAddr: card.registerAddress + i + j,
-              displayValue: String(chunk[j]),
+              displayValue: scaled.display ?? String(chunk[j]),
             });
           }
           break;
         }
         const decoded = decodeRegisters(chunk, decodeFormat, byteOrder);
+        const scaled = applyScaling(decoded.numericValue, decodeFormat, scaleFactor, scaleOffset, unit);
         cells.push({
           val: chunk[0],
           regIdx: i,
           regAddr: card.registerAddress + i,
-          displayValue: decoded.display,
+          displayValue: scaled.display ?? decoded.display,
           formatBadge: decodeFormat !== "raw" ? FORMAT_LABELS[decodeFormat]?.replace(/^\w+\s/, "") : undefined,
           regSpan: regCount,
         });
       }
     }
     return cells;
-  }, [hasData, result?.data, decodeFormat, byteOrder, card.registerAddress, regCount]);
+  }, [hasData, result?.data, decodeFormat, byteOrder, card.registerAddress, regCount, scaleFactor, scaleOffset, unit]);
 
   const startEditAlias = (regIndex: number, regKey: string, currentAlias?: string) => {
     setEditingAlias({ regIndex, regKey });
@@ -325,6 +333,54 @@ export default function RegisterCard({
               ))}
             </select>
           </div>
+          <div className="col-span-2 grid grid-cols-3 gap-2 pt-1 border-t border-slate-100 dark:border-slate-700/70">
+            <div>
+              <label className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                Scale
+              </label>
+              <input
+                type="number"
+                step="any"
+                value={card.scaleFactor ?? 1}
+                onChange={(e) =>
+                  onUpdate(
+                    "scaleFactor",
+                    e.target.value === "" ? 1 : Number(e.target.value),
+                  )
+                }
+                className="w-full mt-1 px-2 py-1 rounded-instrument border border-slate-200 dark:border-slate-600 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-slate-400"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                Offset
+              </label>
+              <input
+                type="number"
+                step="any"
+                value={card.scaleOffset ?? 0}
+                onChange={(e) =>
+                  onUpdate(
+                    "scaleOffset",
+                    e.target.value === "" ? 0 : Number(e.target.value),
+                  )
+                }
+                className="w-full mt-1 px-2 py-1 rounded-instrument border border-slate-200 dark:border-slate-600 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-slate-400"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                Unit
+              </label>
+              <input
+                type="text"
+                value={unit}
+                onChange={(e) => onUpdate("unit", e.target.value)}
+                placeholder="e.g. V, A, °C"
+                className="w-full mt-1 px-2 py-1 rounded-instrument border border-slate-200 dark:border-slate-600 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-slate-400"
+              />
+            </div>
+          </div>
         </div>
       )}
 
@@ -342,6 +398,11 @@ export default function RegisterCard({
               <Info className="w-3 h-3" />
               {FORMAT_LABELS[decodeFormat]}
               {regCount > 1 && ` (${byteOrder})`}
+            </span>
+          )}
+          {hasCustomScaling && (
+            <span className="font-mono text-amber-600 dark:text-amber-400">
+              ×{scaleFactor}{scaleOffset !== 0 ? (scaleOffset > 0 ? `+${scaleOffset}` : scaleOffset) : ""}{unit.trim() ? ` ${unit.trim()}` : ""}
             </span>
           )}
           {result?.latencyMs != null && (

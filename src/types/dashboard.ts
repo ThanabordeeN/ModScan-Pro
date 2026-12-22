@@ -6,6 +6,54 @@ export interface DashboardCard extends DashboardCardConfig {
   name: string;
   decodeFormat?: DecodeFormat;
   byteOrder?: ByteOrder;
+  scaleFactor?: number;
+  scaleOffset?: number;
+  unit?: string;
+}
+
+const NUMERIC_DISPLAY_FORMATS: DecodeFormat[] = [
+  "raw",
+  "int16",
+  "uint16",
+  "int32",
+  "uint32",
+  "float32",
+  "float64",
+];
+
+/**
+ * Applies linear scaling (`raw * scale + offset`) and optional engineering unit
+ * when a numeric decode format is active.
+ */
+export function applyScaling(
+  numericValue: number | null,
+  decodeFormat: DecodeFormat,
+  scaleFactor?: number,
+  scaleOffset?: number,
+  unit?: string,
+): { scaledValue: number | null; display: string | null } {
+  if (numericValue === null || !Number.isFinite(numericValue)) {
+    return { scaledValue: null, display: null };
+  }
+  const scale =
+    typeof scaleFactor === "number" && Number.isFinite(scaleFactor) ? scaleFactor : 1;
+  const offset =
+    typeof scaleOffset === "number" && Number.isFinite(scaleOffset) ? scaleOffset : 0;
+  const trimmedUnit = unit?.trim() || "";
+  const hasScaling = scale !== 1 || offset !== 0;
+
+  if (!NUMERIC_DISPLAY_FORMATS.includes(decodeFormat)) {
+    return { scaledValue: numericValue, display: null };
+  }
+
+  const scaledValue = Number((numericValue * scale + offset).toFixed(6));
+  if (!hasScaling && !trimmedUnit) {
+    return { scaledValue, display: null };
+  }
+  return {
+    scaledValue,
+    display: trimmedUnit ? `${scaledValue} ${trimmedUnit}` : String(scaledValue),
+  };
 }
 
 /** Single-register formats suitable for per-cell display */

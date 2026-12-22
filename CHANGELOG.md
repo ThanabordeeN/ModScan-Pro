@@ -4,6 +4,21 @@ All notable changes to ModScan Pro Community are documented here.
 
 ---
 
+## [v1.2.0] — 2026-12-22
+
+### New Features
+- **Register Map Import / Export** — Import and export register aliases via CSV (`slaveId,fc,address,alias`) and JSON in Project Management
+- **Automated Commissioning Report** — Generate printable HTML/PDF and CSV commissioning handover reports with device KPIs, availability %, average latency, register verification, and approval sign-off blocks
+- **Device Profile Library** — Built-in Modbus register profiles for Eastron SDM630, Schneider PM5000, ABB M4M, CHINT DTSU666, and Acrel APM meters with one-click workspace setup
+- **Diagnostic Session Snapshots & Comparison** — Capture baseline/PM diagnostic snapshots and compare online device count, latency regressions, and missing units
+- **Custom Scaling & Engineering Units** — Configure `Scale`, `Offset`, and `Unit` per polling card in `RegisterCard` with live scaled trend plotting
+
+### Brand & Fixes
+- **NounX Lab Rebrand** — Migrated branding, legal docs, and contact channels (`support@nounxlab.com`, `security@nounxlab.com`, `modscan.nounxlab.com`)
+- **Home Route Fix** — Replaced broken `/dashboard` link on home page with `/topology` and `/diagnostics`
+
+---
+
 ## [v1.1.0] — 2026-06-09
 
 ### New Features

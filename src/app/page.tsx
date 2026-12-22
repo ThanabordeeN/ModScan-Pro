@@ -155,7 +155,7 @@ export default function Home() {
             <h3 className="text-sm font-semibold text-app-text">{t("whats_new_title")}</h3>
           </div>
           <span className="text-xs px-2 py-0.5 rounded-instrument font-mono bg-instrument-accent/10 text-instrument-accent border border-instrument-accent/20">
-            v1.1.0
+            v1.2.0
           </span>
         </div>
         <div className="grid sm:grid-cols-2 gap-x-6 gap-y-3">

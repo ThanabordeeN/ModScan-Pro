@@ -22,7 +22,8 @@ import { useProject } from "@/context/ProjectContext";
 import { useTheme } from "@/context/ThemeContext";
 import { dashboardAPI, DashboardCardConfig, DashboardStatus } from "@/lib/electron-api";
 import { getWindowItem, setWindowItem, removeWindowItem } from "@/lib/window-storage";
-import { DashboardCard, PlotDataPoint, INTERVAL_OPTIONS } from "@/types/dashboard";
+import { DashboardCard, PlotDataPoint, INTERVAL_OPTIONS, applyScaling } from "@/types/dashboard";
+import { decodeRegisters, FORMAT_REGISTER_COUNT } from "@/lib/modbus-decoder";
 
 export default function ReadPage() {
   const {
@@ -140,8 +141,26 @@ export default function ReadPage() {
               const res = currentStatus.results[card.cardId];
               if (res?.success && res.data && res.data.length > 0) {
                 const point: PlotDataPoint = { time: timeStr };
+                const fmt = card.decodeFormat || "raw";
+                const order = card.byteOrder || "ABCD";
+                const regSpan = FORMAT_REGISTER_COUNT[fmt];
                 selected.forEach((regIdx) => {
-                  if (regIdx < res.data!.length) point[`reg_${regIdx}`] = res.data![regIdx];
+                  if (regIdx < res.data!.length) {
+                    const chunk = res.data!.slice(regIdx, regIdx + regSpan);
+                    const decoded =
+                      chunk.length === regSpan
+                        ? decodeRegisters(chunk, fmt, order)
+                        : decodeRegisters([res.data![regIdx]], "raw", order);
+                    const scaled = applyScaling(
+                      decoded.numericValue,
+                      fmt,
+                      card.scaleFactor,
+                      card.scaleOffset,
+                      card.unit,
+                    );
+                    point[`reg_${regIdx}`] =
+                      scaled.scaledValue ?? decoded.numericValue ?? res.data![regIdx];
+                  }
                 });
                 newData[card.cardId] = [...(newData[card.cardId] || []), point].slice(-30);
               }

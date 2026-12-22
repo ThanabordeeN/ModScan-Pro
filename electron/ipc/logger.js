@@ -4,6 +4,14 @@ const fs = require('fs');
 let logStream = null;
 let currentFilePath = null;
 
+function escapeCsvCell(value) {
+  const str = String(value ?? '');
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 const LoggerService = {
   start: async () => {
     // If already logging, stop first
@@ -29,7 +37,7 @@ const LoggerService = {
       currentFilePath = filePath;
       
       // Write Header
-      const header = 'Timestamp,ReadableDate,ReadableTime,SlaveID,Address,Value,FunctionCode\n';
+      const header = 'Timestamp,ReadableDate,ReadableTime,CardName,SlaveID,FunctionCode,Address,RegisterAlias,DecodeFormat,RawValue,DecodedValue,ScaledValue,Unit,DisplayValue\n';
       logStream.write(header);
 
       return { success: true, filePath };
@@ -42,14 +50,31 @@ const LoggerService = {
     if (!logStream) return { success: false, error: 'No active log session' };
 
     try {
-      // entries is an array of { timestamp, slaveId, address, value, fc }
+      // entries is an array of LogEntry objects
       let chunk = '';
       for (const entry of entries) {
         const date = new Date(entry.timestamp);
-        const dateStr = date.toLocaleDateString();
-        const timeStr = date.toLocaleTimeString(); // Includes seconds
-        
-        chunk += `"${entry.timestamp}","${dateStr}","${timeStr}",${entry.slaveId},${entry.address},${entry.value},${entry.fc}\n`;
+        const dateStr = Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString();
+        const timeStr = Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString();
+
+        chunk += [
+          entry.timestamp,
+          dateStr,
+          timeStr,
+          entry.cardName || '',
+          entry.slaveId,
+          entry.fc,
+          entry.address,
+          entry.registerAlias || '',
+          entry.decodeFormat || 'raw',
+          entry.value,
+          entry.decodedValue ?? '',
+          entry.scaledValue ?? '',
+          entry.unit || '',
+          entry.displayValue ?? '',
+        ]
+          .map(escapeCsvCell)
+          .join(',') + '\n';
       }
 
       logStream.write(chunk);

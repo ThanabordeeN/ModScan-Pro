@@ -289,6 +289,11 @@ export const i18n = {
     dashboard_function_code: "Function Code",
     dashboard_start_address: "Start Address",
     dashboard_quantity: "Quantity",
+    dashboard_export_csv: "ส่งออก CSV",
+    dashboard_record_csv: "บันทึก Log CSV",
+    dashboard_stop_record_csv: "หยุดบันทึก",
+    dashboard_snapshot_exported: "ส่งออกข้อมูล {count} รายการแล้ว",
+    dashboard_log_saved: "บันทึกไฟล์ Log แล้ว: {path}",
 
     // Updates
     update_available: "พบเวอร์ชันใหม่ ({version})",
@@ -659,6 +664,11 @@ export const i18n = {
     dashboard_function_code: "Function Code",
     dashboard_start_address: "Start Address",
     dashboard_quantity: "Quantity",
+    dashboard_export_csv: "Export CSV",
+    dashboard_record_csv: "Record CSV",
+    dashboard_stop_record_csv: "Stop Log",
+    dashboard_snapshot_exported: "Exported {count} register rows",
+    dashboard_log_saved: "Saved log to: {path}",
 
     // Updates
     update_available: "New update available ({version})",

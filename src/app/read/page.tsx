@@ -12,6 +12,9 @@ import {
   Clock,
   Loader2,
   Settings2,
+  Download,
+  Circle,
+  Square as StopIcon,
 } from "lucide-react";
 import ConnectionSettings from "@/components/ConnectionSettings";
 import RegisterCard from "@/components/RegisterCard";
@@ -19,10 +22,16 @@ import { useModbus } from "@/context/ModbusContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useProject } from "@/context/ProjectContext";
 import { useTheme } from "@/context/ThemeContext";
-import { dashboardAPI, DashboardCardConfig, DashboardStatus } from "@/lib/electron-api";
+import { dashboardAPI, loggerAPI, isElectron, DashboardCardConfig, DashboardStatus } from "@/lib/electron-api";
 import { getWindowItem, setWindowItem, removeWindowItem } from "@/lib/window-storage";
 import { DashboardCard, PlotDataPoint, INTERVAL_OPTIONS, applyScaling } from "@/types/dashboard";
 import { decodeRegisters, FORMAT_REGISTER_COUNT } from "@/lib/modbus-decoder";
+import {
+  extractReadCardRows,
+  buildReadSnapshotCsv,
+  toLoggerEntries,
+  type ReadExportRow,
+} from "@/lib/read-export";
 
 export default function ReadPage() {
   const {
@@ -35,7 +44,7 @@ export default function ReadPage() {
     setSelectedSlaveId,
   } = useModbus();
   const { t } = useLanguage();
-  const { getDeviceDisplayName, getDeviceAlias } = useProject();
+  const { getDeviceDisplayName, getDeviceAlias, registerAliases, deviceAliases } = useProject();
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
@@ -71,8 +80,14 @@ export default function ReadPage() {
 
   const [plotData, setPlotData] = useState<Record<string, PlotDataPoint[]>>({});
   const [selectedRegisters, setSelectedRegisters] = useState<Record<string, Set<number>>>({});
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordCount, setRecordCount] = useState(0);
+  const [recordMode, setRecordMode] = useState<"electron" | "memory" | null>(null);
+  const [recordBanner, setRecordBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const statusTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const recordBufferRef = useRef<ReadExportRow[]>([]);
+  const lastLoggedUpdatedRef = useRef<Record<string, string>>({});
 
   // Persistence
   useEffect(() => {
@@ -131,6 +146,35 @@ export default function ReadPage() {
         setStatus(currentStatus);
 
         if (currentStatus?.results && Object.keys(currentStatus.results).length > 0) {
+          if (isRecording) {
+            const changedCards = cards.filter((card) => {
+              const res = currentStatus.results[card.cardId];
+              if (!res?.success || !res.data?.length || !res.lastUpdated) return false;
+              if (lastLoggedUpdatedRef.current[card.cardId] === res.lastUpdated) return false;
+              lastLoggedUpdatedRef.current[card.cardId] = res.lastUpdated;
+              return true;
+            });
+
+            if (changedCards.length > 0) {
+              const newRows = extractReadCardRows(
+                changedCards,
+                currentStatus.results,
+                registerAliases,
+                deviceAliases,
+              );
+              if (newRows.length > 0) {
+                if (recordMode === "electron") {
+                  loggerAPI.log(toLoggerEntries(newRows)).catch((err) => {
+                    console.error("Continuous CSV log error:", err);
+                  });
+                } else {
+                  recordBufferRef.current.push(...newRows);
+                }
+                setRecordCount((prev) => prev + newRows.length);
+              }
+            }
+          }
+
           setPlotData((prev) => {
             const newData = { ...prev };
             const timeStr = new Date().toLocaleTimeString();
@@ -172,11 +216,90 @@ export default function ReadPage() {
       if (statusTimerRef.current) clearInterval(statusTimerRef.current);
     }
     return () => { if (statusTimerRef.current) clearInterval(statusTimerRef.current); };
-  }, [polling, pollInterval, cards, selectedRegisters, demoMode, scannedDevices]);
+  }, [polling, pollInterval, cards, selectedRegisters, demoMode, scannedDevices, isRecording, recordMode, registerAliases, deviceAliases]);
 
   useEffect(() => {
-    return () => { if (statusTimerRef.current) clearInterval(statusTimerRef.current); };
-  }, []);
+    return () => {
+      if (statusTimerRef.current) clearInterval(statusTimerRef.current);
+      if (recordMode === "electron") {
+        loggerAPI.stop().catch(() => {});
+      }
+    };
+  }, [recordMode]);
+
+  const triggerCsvDownload = (csvContent: string, filename: string) => {
+    const blob = new Blob([`\uFEFF${csvContent}`], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const hasReadableData = cards.some(
+    (card) => Boolean(status?.results?.[card.cardId]?.success && status.results[card.cardId]?.data?.length),
+  );
+
+  const handleExportSnapshotCsv = () => {
+    const rows = extractReadCardRows(cards, status?.results, registerAliases, deviceAliases);
+    if (rows.length === 0) return;
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    triggerCsvDownload(buildReadSnapshotCsv(rows), `ModScan_Read_Snapshot_${stamp}.csv`);
+    setRecordBanner({
+      type: "success",
+      text: t("dashboard_snapshot_exported").replace("{count}", String(rows.length)),
+    });
+  };
+
+  const toggleRecording = async () => {
+    if (isRecording) {
+      setIsRecording(false);
+      if (recordMode === "electron") {
+        const res = await loggerAPI.stop();
+        setRecordMode(null);
+        if (res.success && res.filePath) {
+          setRecordBanner({
+            type: "success",
+            text: t("dashboard_log_saved").replace("{path}", res.filePath),
+          });
+        }
+      } else {
+        const buffered = recordBufferRef.current;
+        setRecordMode(null);
+        if (buffered.length > 0) {
+          const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+          triggerCsvDownload(buildReadSnapshotCsv(buffered), `ModScan_Read_Log_${stamp}.csv`);
+          setRecordBanner({
+            type: "success",
+            text: t("dashboard_snapshot_exported").replace("{count}", String(buffered.length)),
+          });
+        }
+      }
+      return;
+    }
+
+    lastLoggedUpdatedRef.current = {};
+    recordBufferRef.current = [];
+    setRecordCount(0);
+    setRecordBanner(null);
+
+    if (isElectron()) {
+      const res = await loggerAPI.start();
+      if (res.cancelled) return;
+      if (!res.success) {
+        setRecordBanner({ type: "error", text: res.error || "Failed to start CSV logging" });
+        return;
+      }
+      setRecordMode("electron");
+      setIsRecording(true);
+    } else {
+      setRecordMode("memory");
+      setIsRecording(true);
+    }
+  };
 
   const removeCard = (cardId: string) =>
     setCards((prev) => prev.filter((c) => c.cardId !== cardId));
@@ -359,6 +482,39 @@ export default function ReadPage() {
           <div className="flex-1" />
 
           <button
+            type="button"
+            onClick={handleExportSnapshotCsv}
+            disabled={!hasReadableData}
+            className="instrument-button flex items-center gap-2 disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />
+            {t("dashboard_export_csv")}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleRecording}
+            disabled={cards.length === 0}
+            className={`h-9 px-3.5 rounded-instrument-sm border text-[13px] font-medium flex items-center gap-2 transition-colors disabled:opacity-50 ${
+              isRecording
+                ? "border-red-500/40 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/15"
+                : "border-app-border bg-app-surface text-app-text hover:bg-[var(--surface-2)]"
+            }`}
+          >
+            {isRecording ? (
+              <>
+                <StopIcon className="w-3.5 h-3.5 fill-current" />
+                {t("dashboard_stop_record_csv")} ({recordCount})
+              </>
+            ) : (
+              <>
+                <Circle className="w-3.5 h-3.5 text-red-500 fill-red-500" />
+                {t("dashboard_record_csv")}
+              </>
+            )}
+          </button>
+
+          <button
             onClick={() => addCard()}
             disabled={polling}
             className="instrument-button flex items-center gap-2 disabled:opacity-50"
@@ -398,6 +554,18 @@ export default function ReadPage() {
           <div className="mt-3 flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
             <AlertCircle className="w-4 h-4" />
             {error}
+          </div>
+        )}
+
+        {recordBanner && (
+          <div
+            className={`mt-3 text-xs px-3 py-2 rounded-instrument-sm border ${
+              recordBanner.type === "error"
+                ? "border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 bg-red-50/60 dark:bg-red-900/15"
+                : "border-app-border text-app-muted bg-[var(--surface-2)]"
+            }`}
+          >
+            {recordBanner.text}
           </div>
         )}
       </div>

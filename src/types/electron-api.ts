@@ -83,11 +83,18 @@ export interface ChangeAddressConfig extends ConnectionConfig {
 }
 
 export interface LogEntry {
-  timestamp: number;
+  timestamp: number | string;
   slaveId: number;
   address: number;
   value: number;
   fc: number;
+  cardName?: string;
+  registerAlias?: string;
+  decodeFormat?: string;
+  decodedValue?: string;
+  scaledValue?: number | null;
+  unit?: string;
+  displayValue?: string;
 }
 
 export interface DashboardCardConfig {

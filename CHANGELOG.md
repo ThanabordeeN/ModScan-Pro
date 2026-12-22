@@ -12,6 +12,8 @@ All notable changes to ModScan Pro Community are documented here.
 - **Device Profile Library** — Built-in Modbus register profiles for Eastron SDM630, Schneider PM5000, ABB M4M, CHINT DTSU666, and Acrel APM meters with one-click workspace setup
 - **Diagnostic Session Snapshots & Comparison** — Capture baseline/PM diagnostic snapshots and compare online device count, latency regressions, and missing units
 - **Custom Scaling & Engineering Units** — Configure `Scale`, `Offset`, and `Unit` per polling card in `RegisterCard` with live scaled trend plotting
+- **Read & Poll CSV Snapshot & Continuous Log** — Export current card readings (raw, decoded, scaled values, units, and aliases) as CSV or stream continuous poll cycles to disk on `/read`
+- **Restraint-First UI Refresh** — Refined typography, hairline borders, 3-tab Project Management layout, and compact sidebar controls while preserving brand palette
 
 ### Brand & Fixes
 - **NounX Lab Rebrand** — Migrated branding, legal docs, and contact channels (`support@nounxlab.com`, `security@nounxlab.com`, `modscan.nounxlab.com`)

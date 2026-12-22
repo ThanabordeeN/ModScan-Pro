@@ -14,6 +14,14 @@ class ModbusQueue {
     this.running = false;
     this.loopTimer = null;
     this.cardResults = {};
+    this.stats = {
+      totalRequests: 0,
+      successCount: 0,
+      timeoutCount: 0,
+      exceptionCount: 0,
+      errorCount: 0,
+      bySlave: {},
+    };
   }
 
   /**
@@ -29,6 +37,14 @@ class ModbusQueue {
     this.timeout = config.timeout || 1000;
     this.running = true;
     this.cardResults = {};
+    this.stats = {
+      totalRequests: 0,
+      successCount: 0,
+      timeoutCount: 0,
+      exceptionCount: 0,
+      errorCount: 0,
+      bySlave: {},
+    };
 
     for (const card of this.cards) {
       this.cardResults[card.cardId] = { success: false, data: null, error: null, lastUpdated: null };
@@ -81,7 +97,54 @@ class ModbusQueue {
       interval: this.interval,
       cards: this.cards,
       results: { ...this.cardResults },
+      stats: {
+        ...this.stats,
+        bySlave: { ...this.stats.bySlave },
+      },
     };
+  }
+
+  _recordSlaveSample(slaveId, ok, latencyMs, errMsg, isException) {
+    const key = String(slaveId);
+    const entry = this.stats.bySlave[key] || {
+      slaveId,
+      requests: 0,
+      successes: 0,
+      timeouts: 0,
+      exceptions: 0,
+      errors: 0,
+      minLatencyMs: null,
+      maxLatencyMs: null,
+      totalLatencyMs: 0,
+      avgLatencyMs: null,
+      lastError: null,
+    };
+    this.stats.totalRequests += 1;
+    entry.requests += 1;
+    if (ok) {
+      this.stats.successCount += 1;
+      entry.successes += 1;
+      if (typeof latencyMs === 'number' && latencyMs >= 0) {
+        entry.totalLatencyMs += latencyMs;
+        entry.minLatencyMs = entry.minLatencyMs === null ? latencyMs : Math.min(entry.minLatencyMs, latencyMs);
+        entry.maxLatencyMs = entry.maxLatencyMs === null ? latencyMs : Math.max(entry.maxLatencyMs, latencyMs);
+        entry.avgLatencyMs = Number((entry.totalLatencyMs / entry.successes).toFixed(1));
+      }
+    } else {
+      const isTimeout = /timeout|timed out/i.test(errMsg || '');
+      this.stats.errorCount += 1;
+      entry.errors += 1;
+      entry.lastError = errMsg || 'Unknown error';
+      if (isTimeout) {
+        this.stats.timeoutCount += 1;
+        entry.timeouts += 1;
+      }
+      if (isException) {
+        this.stats.exceptionCount += 1;
+        entry.exceptions += 1;
+      }
+    }
+    this.stats.bySlave[key] = entry;
   }
 
   _scheduleLoop() {
@@ -138,6 +201,7 @@ class ModbusQueue {
               throw new Error(`Unsupported function code: ${card.functionCode}`);
           }
           const latencyMs = Date.now() - reqStartTime;
+          this._recordSlaveSample(card.slaveAddress, true, latencyMs, null, false);
           this.cardResults[card.cardId] = {
             success: true,
             data,
@@ -148,10 +212,12 @@ class ModbusQueue {
         } catch (error) {
           const latencyMs = Date.now() - reqStartTime;
           const excInfo = extractExceptionInfo(error, card.functionCode);
+          const errMsg = getErrorMessage(error);
+          this._recordSlaveSample(card.slaveAddress, false, latencyMs, errMsg, excInfo.isException);
           this.cardResults[card.cardId] = {
             success: false,
             data: null,
-            error: getErrorMessage(error),
+            error: errMsg,
             lastUpdated: new Date().toISOString(),
             latencyMs,
             exceptionCode: excInfo.exceptionCode,

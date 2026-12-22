@@ -255,11 +255,24 @@ export default function DiagnosticsPage() {
   }, []);
 
   function handleCaptureSnapshot() {
+    let totalRequests: number | undefined;
+    let timeoutCount: number | undefined;
+    try {
+      const rawStats = getWindowItem("modscan_comm_stats");
+      if (rawStats) {
+        const parsed = JSON.parse(rawStats) as { totalRequests?: number; timeoutCount?: number };
+        if (typeof parsed.totalRequests === "number") totalRequests = parsed.totalRequests;
+        if (typeof parsed.timeoutCount === "number") timeoutCount = parsed.timeoutCount;
+      }
+    } catch { /* ignore */ }
+
     const snap = captureDiagnosticSnapshot({
       label: snapshotLabel || `Snapshot #${snapshots.length + 1}`,
       scannedDevices,
       deviceAliases,
       errors,
+      totalRequests,
+      timeoutCount,
     });
     const next = [snap, ...snapshots].slice(0, 20);
     persistSnapshots(next);

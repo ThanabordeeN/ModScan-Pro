@@ -19,6 +19,7 @@ export interface DiagnosticSnapshot {
   averageLatencyMs: number | null;
   errorCount: number;
   timeoutErrorCount: number;
+  totalRequests: number | null;
   timeoutRatePercent: number;
   devices: SnapshotDeviceEntry[];
 }
@@ -46,6 +47,9 @@ export function captureDiagnosticSnapshot(input: {
   scannedDevices: ModbusDevice[];
   deviceAliases: DeviceAlias[];
   errors: OperationalErrorLog[];
+  totalRequests?: number;
+  timeoutCount?: number;
+  scannedCount?: number;
   capturedAt?: string;
   id?: string;
 }): DiagnosticSnapshot {
@@ -80,14 +84,32 @@ export function captureDiagnosticSnapshot(input: {
         )
       : null;
 
-  const timeoutErrorCount = input.errors.filter((e) =>
+  const logTimeoutCount = input.errors.filter((e) =>
     `${e.message} ${e.rawError || ""}`.toLowerCase().includes("timeout"),
   ).length;
+  const timeoutErrorCount =
+    typeof input.timeoutCount === "number" && input.timeoutCount >= 0
+      ? input.timeoutCount
+      : logTimeoutCount;
 
-  const denominator = Math.max(devices.length + input.errors.length, 1);
-  const timeoutRatePercent = Number(
-    ((timeoutErrorCount / denominator) * 100).toFixed(2),
-  );
+  let totalRequests: number | null = null;
+  let timeoutRatePercent = 0;
+  if (typeof input.totalRequests === "number" && input.totalRequests > 0) {
+    totalRequests = input.totalRequests;
+    timeoutRatePercent = Number(
+      Math.min(100, (timeoutErrorCount / input.totalRequests) * 100).toFixed(2),
+    );
+  } else if (typeof input.scannedCount === "number" && input.scannedCount > 0) {
+    totalRequests = input.scannedCount;
+    timeoutRatePercent = Number(
+      Math.min(100, (timeoutErrorCount / input.scannedCount) * 100).toFixed(2),
+    );
+  } else if (timeoutErrorCount > 0) {
+    const attemptFallback = Math.max(onlineDevices.length + timeoutErrorCount, 1);
+    timeoutRatePercent = Number(
+      Math.min(100, (timeoutErrorCount / attemptFallback) * 100).toFixed(2),
+    );
+  }
 
   return {
     id,
@@ -99,6 +121,7 @@ export function captureDiagnosticSnapshot(input: {
     averageLatencyMs,
     errorCount: input.errors.length,
     timeoutErrorCount,
+    totalRequests,
     timeoutRatePercent,
     devices,
   };

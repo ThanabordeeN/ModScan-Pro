@@ -64,4 +64,38 @@ describe("session-recorder", () => {
       },
     ]);
   });
+
+  test("calculates timeoutRatePercent from actual totalRequests rather than device+error count", () => {
+    const snap = captureDiagnosticSnapshot({
+      label: "100-poll run",
+      scannedDevices: [{ address: 1, responseTime: 18 }],
+      deviceAliases: [{ slaveId: 1, alias: "Meter 1" }],
+      errors: [
+        {
+          id: "e1",
+          timestamp: "2026-12-22T09:00:00.000Z",
+          severity: "error",
+          module: "read",
+          action: "read",
+          message: "Timed out",
+          userMessage: "Device timed out",
+        },
+        {
+          id: "e2",
+          timestamp: "2026-12-22T09:01:00.000Z",
+          severity: "warning",
+          module: "project",
+          action: "save",
+          message: "Permission denied",
+          userMessage: "Failed to save log",
+        },
+      ],
+      totalRequests: 200,
+      timeoutCount: 5,
+    });
+
+    expect(snap.totalRequests).toBe(200);
+    expect(snap.timeoutErrorCount).toBe(5);
+    expect(snap.timeoutRatePercent).toBe(2.5);
+  });
 });

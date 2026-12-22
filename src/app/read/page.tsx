@@ -152,6 +152,11 @@ export default function ReadPage() {
 
         setStatus(currentStatus);
 
+        const queueStats = (currentStatus as DashboardStatus & { stats?: Record<string, unknown> })?.stats;
+        if (queueStats) {
+          setWindowItem("modscan_comm_stats", JSON.stringify(queueStats));
+        }
+
         if (currentStatus?.results && Object.keys(currentStatus.results).length > 0) {
           const snapshotRows = extractReadCardRows(
             cards,

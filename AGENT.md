@@ -1,6 +1,6 @@
-# AGENT.md — AI Agent Setup & Automation API Guide for ModScan Pro (`v1.4.2`)
+# AGENT.md — AI Agent Setup, MCP Server & Automation API Guide for ModScan Pro (`v1.4.3`)
 
-> Use this guide when an AI agent (Claude Code, Codex, Antigravity, Cursor, OpenCode, or an automated script) needs to install, launch, and operate **ModScan Pro Community** over its local HTTP + SSE Automation API.
+> Use this guide when an AI agent (Claude Desktop, Claude Code, Codex, Antigravity, Cursor, OpenCode, or an automated script) needs to install, launch, and operate **ModScan Pro Community** over **MCP (Model Context Protocol)** or its local **HTTP + SSE Automation API**.
 
 - **Web Docs:** [https://modscan.nounxlab.com/docs](https://modscan.nounxlab.com/docs)
 - **Raw Agent Guide URL:** [https://modscan.nounxlab.com/agent.md](https://modscan.nounxlab.com/agent.md)
@@ -20,7 +20,7 @@ curl -s http://127.0.0.1:3456/api/automation/health
 Expected response when ready:
 
 ```json
-{"ok":true,"version":"1.4.2","clients":0,"windowCount":1,"authRequired":false}
+{"ok":true,"version":"1.4.3","clients":0,"windowCount":1,"authRequired":false,"mcpEndpoint":"/mcp"}
 ```
 
 - If `windowCount >= 1`, skip setup and go straight to **Section 3 (Automation API)**.
@@ -58,14 +58,57 @@ xvfb-run -a npm run electron:dev
 
 Poll `/api/automation/health` until `"ok": true` and `"windowCount": 1` before sending commands.
 
-### Environment Variables & Security
+### Environment Variables, API Key & Security
 | Variable | Default | Purpose |
 |---|---|---|
-| `MODSCAN_PORT` | `3456` | Override Electron HTTP & Automation API port |
-| `MODSCAN_API_TOKEN` | unset (`null`) | Optional Bearer token required on all API calls except `/api/automation/health` |
+| `MODSCAN_PORT` | `3456` | Override Electron HTTP, MCP, and Automation API port |
+| `MODSCAN_API_TOKEN` / `MODSCAN_API_KEY` | unset (`null`) | Env override Bearer / `X-API-Key` token required on all API/MCP calls except `/api/automation/health` |
 
-- **Loopback Guard:** When `MODSCAN_API_TOKEN` is **not** set, all non-loopback or tunneled (`Cloudflare Tunnel`) requests to `/api/automation/*` and `/api/v1/*` are blocked with `403`.
-- **Authenticated Mode:** If `MODSCAN_API_TOKEN` is configured, pass `Authorization: Bearer <token>` on every request.
+- **In-App API Key Management (`/remote`):** Open **Remote Access** in ModScan Pro to **Generate**, **Copy**, **Rotate**, or **Disable** a persistent API key (`ms_...`) with 1-click MCP JSON configs.
+- **Headers Accepted:** `Authorization: Bearer <key>` or `X-API-Key: <key>`.
+- **Loopback Guard:** When no API key is configured, all non-loopback or tunneled (`Cloudflare Tunnel`) requests to `/api/automation/*`, `/api/v1/*`, and `/mcp` are blocked with `403`. When an API key IS configured, every request except `/api/automation/health` must present a matching key (`401` otherwise).
+
+---
+
+## 2B. Connect via MCP Server (Model Context Protocol)
+
+ModScan Pro exposes **28 MCP Tools** (`modscan_get_health`, `modscan_get_state`, `modscan_list_profiles`, and all 25 actions below as `modscan_<action>`) plus **2 MCP Resources** (`modscan://state`, `modscan://profiles`).
+
+### Option 1 — HTTP MCP Endpoint (`http://127.0.0.1:3456/mcp`)
+Use with any HTTP/Streamable-HTTP MCP client:
+
+```json
+{
+  "mcpServers": {
+    "modscan": {
+      "url": "http://127.0.0.1:3456/mcp",
+      "headers": {
+        "Authorization": "Bearer <YOUR_API_KEY_IF_ENABLED>"
+      }
+    }
+  }
+}
+```
+
+### Option 2 — `stdio` MCP Server (Claude Desktop, Cursor, Antigravity)
+Works with local `stdio` MCP clients (requires ModScan Pro running on port `3456`):
+
+```json
+{
+  "mcpServers": {
+    "modscan": {
+      "command": "node",
+      "args": ["/path/to/ModScan-Pro/electron/mcp-server.js"],
+      "env": {
+        "MODSCAN_URL": "http://127.0.0.1:3456",
+        "MODSCAN_API_KEY": "<YOUR_API_KEY_IF_ENABLED>"
+      }
+    }
+  }
+}
+```
+
+*(If installed globally from repo via `npm link`, you can use `"command": "modscan-mcp"` without `args`.)*
 
 ---
 
@@ -73,7 +116,8 @@ Poll `/api/automation/health` until `"ok": true` and `"windowCount": 1` before s
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/automation/health` | Check server liveness, app version, active `windowCount`, and `authRequired` |
+| `POST` | `/mcp` | MCP JSON-RPC 2.0 endpoint (`initialize`, `tools/list`, `tools/call`, `resources/list`, `resources/read`) |
+| `GET` | `/api/automation/health` | Check server liveness, app version, active `windowCount`, `authRequired`, and `mcpEndpoint` |
 | `GET` | `/api/automation/actions` | Return the live `ACTION_CATALOG` (25 actions, REST paths, payload schemas) |
 | `GET` | `/api/automation/state` | Snapshot of active `route`, `connection`, `scannedDevices`, `cards`, `polling`, `latestReadRows`, `deviceAliases`, `registerAliases`, `theme`, `language` |
 | `GET` | `/api/automation/events` | Server-Sent Events (SSE) stream emitting `state`, `command.result`, and `: ping` every 15s |

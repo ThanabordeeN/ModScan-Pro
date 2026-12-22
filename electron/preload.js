@@ -100,6 +100,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     emitEvent: (eventName, data) => ipcRenderer.send('automation:emit-event', { eventName, data }),
     saveOutput: (filePath, content, encoding = 'utf8') =>
       ipcRenderer.invoke('automation:save-output', { filePath, content, encoding }),
+    getAuthConfig: () => ipcRenderer.invoke('automation:get-auth-config'),
+    generateApiKey: () => ipcRenderer.invoke('automation:generate-api-key'),
+    clearApiKey: () => ipcRenderer.invoke('automation:clear-api-key'),
   },
 
   // Utility

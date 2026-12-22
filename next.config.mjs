@@ -11,6 +11,10 @@ const nextConfig = {
           source: '/api/:path*',
           destination: 'http://127.0.0.1:3456/api/:path*',
         },
+        {
+          source: '/mcp',
+          destination: 'http://127.0.0.1:3456/mcp',
+        },
       ];
     },
   }),

@@ -9,12 +9,19 @@ import {
   ExternalLink,
   ShieldAlert,
   Globe,
+  Bot,
+  KeyRound,
+  RefreshCw,
+  Trash2,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { tunnelAPI } from "@/lib/electron-api";
+import { tunnelAPI, automationAPI, isElectron } from "@/lib/electron-api";
 
 export default function RemotePage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isTh = language === "th";
 
   const [isActive, setIsActive] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
@@ -25,9 +32,33 @@ export default function RemotePage() {
 
   const [publicIP, setPublicIP] = useState<string | null>(null);
 
+  // MCP Server & API Key state
+  const [authConfig, setAuthConfig] = useState<{
+    authRequired: boolean;
+    envLocked: boolean;
+    apiKey: string | null;
+    maskedKey: string | null;
+    port: number;
+    mcpUrl: string;
+  }>({
+    authRequired: false,
+    envLocked: false,
+    apiKey: null,
+    maskedKey: null,
+    port: 3456,
+    mcpUrl: "http://127.0.0.1:3456/mcp",
+  });
+  const [showKey, setShowKey] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [mcpTab, setMcpTab] = useState<"http" | "stdio">("http");
+  const [copiedConfig, setCopiedConfig] = useState(false);
+
   useEffect(() => {
     checkStatus();
     checkPublicIP();
+    if (isElectron()) {
+      automationAPI.getAuthConfig().then(setAuthConfig).catch(() => {});
+    }
     const interval = setInterval(checkStatus, 5000);
     return () => clearInterval(interval);
   }, []);
@@ -99,9 +130,66 @@ export default function RemotePage() {
   const copyIP = () => {
     if (publicIP) {
       navigator.clipboard.writeText(publicIP);
-      // Optional: show toast
     }
   };
+
+  const handleGenerateKey = async () => {
+    const next = await automationAPI.generateApiKey();
+    setAuthConfig(next);
+    setShowKey(true);
+  };
+
+  const handleClearKey = async () => {
+    const next = await automationAPI.clearApiKey();
+    setAuthConfig(next);
+    setShowKey(false);
+  };
+
+  const effectiveKeyPlaceholder = authConfig.envLocked
+    ? "<MODSCAN_API_TOKEN>"
+    : authConfig.apiKey || "";
+
+  const httpConfigSnippet = JSON.stringify(
+    {
+      mcpServers: {
+        modscan: {
+          url: authConfig.mcpUrl,
+          ...(authConfig.authRequired
+            ? {
+                headers: {
+                  Authorization: `Bearer ${effectiveKeyPlaceholder}`,
+                },
+              }
+            : {}),
+        },
+      },
+    },
+    null,
+    2,
+  );
+
+  const stdioConfigSnippet = JSON.stringify(
+    {
+      mcpServers: {
+        modscan: {
+          command: "npx",
+          args: ["-y", "modscan-mcp"],
+          ...(authConfig.authRequired
+            ? {
+                env: {
+                  MODSCAN_URL: `http://127.0.0.1:${authConfig.port}`,
+                  MODSCAN_API_KEY: effectiveKeyPlaceholder,
+                },
+              }
+            : {}),
+        },
+      },
+    },
+    null,
+    2,
+  );
+
+  const activeSnippet = mcpTab === "http" ? httpConfigSnippet : stdioConfigSnippet;
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -280,6 +368,182 @@ export default function RemotePage() {
                 close if the server restarts.
               </p>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* MCP Server & API Key Section */}
+      <div className="instrument-panel overflow-hidden">
+        <div className="px-6 py-4 border-b border-app-border flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Bot className="w-5 h-5 text-instrument-accent" />
+            <div>
+              <h2 className="text-base font-semibold text-app-text">
+                {isTh ? "MCP Server & API Key สำหรับ AI Agent" : "MCP Server & Automation API Key"}
+              </h2>
+              <p className="text-xs text-app-muted">
+                {isTh
+                  ? "เชื่อมต่อ Claude Desktop, Cursor, Antigravity หรือ Script ผ่าน MCP (/mcp) และ REST API"
+                  : "Connect Claude Desktop, Cursor, Antigravity, or custom agents via MCP (/mcp) or HTTP API"}
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`px-2.5 py-1 rounded-full text-xs font-medium border ${
+              authConfig.authRequired
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                : "bg-slate-500/10 text-app-muted border-app-border"
+            }`}
+          >
+            {authConfig.authRequired
+              ? isTh
+                ? "เปิดใช้ API Key แล้ว"
+                : "API Key Protected"
+              : isTh
+                ? "เฉพาะ Localhost (ยังไม่ตั้ง Key)"
+                : "Localhost Only (No Key)"}
+          </span>
+        </div>
+
+        <div className="p-6 space-y-5">
+          {/* API Key Management */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold uppercase tracking-wider text-app-muted flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5" />
+                {isTh ? "Automation / MCP API Key" : "Automation / MCP API Key"}
+              </label>
+              <span className="text-[11px] font-mono text-app-muted">
+                {authConfig.mcpUrl}
+              </span>
+            </div>
+
+            {!isElectron() ? (
+              <div className="px-4 py-3 rounded-lg border border-app-border bg-app-bg/50 text-xs text-app-muted">
+                {isTh
+                  ? "การจัดการ API Key พร้อมใช้งานบนแอป Desktop (Electron)"
+                  : "API key management is available inside the Desktop app."}
+              </div>
+            ) : authConfig.envLocked ? (
+              <div className="px-4 py-3 rounded-lg border border-amber-500/25 bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300">
+                {isTh
+                  ? "กำลังใช้ API Key จาก Environment Variable (MODSCAN_API_TOKEN)"
+                  : "API key is currently locked via MODSCAN_API_TOKEN environment variable."}
+              </div>
+            ) : authConfig.apiKey ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex-1 min-w-[220px] instrument-input flex items-center justify-between gap-2 px-3 font-mono text-xs">
+                  <span className="truncate select-all">
+                    {showKey ? authConfig.apiKey : authConfig.maskedKey}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((prev) => !prev)}
+                    className="text-app-muted hover:text-app-text p-1"
+                    title={showKey ? "Hide key" : "Reveal key"}
+                  >
+                    {showKey ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!authConfig.apiKey) return;
+                    navigator.clipboard.writeText(authConfig.apiKey);
+                    setCopiedKey(true);
+                    setTimeout(() => setCopiedKey(false), 2000);
+                  }}
+                  className="instrument-button px-3 text-xs flex items-center gap-1.5"
+                >
+                  {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedKey ? (isTh ? "คัดลอกแล้ว" : "Copied") : (isTh ? "คัดลอก Key" : "Copy Key")}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleGenerateKey}
+                  className="instrument-button px-3 text-xs flex items-center gap-1.5"
+                  title={isTh ? "สุ่ม Key ใหม่" : "Rotate API key"}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  {isTh ? "สร้างใหม่" : "Rotate"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleClearKey}
+                  className="instrument-button px-2.5 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-1"
+                  title={isTh ? "ปิดการใช้ API Key" : "Remove API key"}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg border border-app-border bg-app-bg/40">
+                <span className="text-xs text-app-muted">
+                  {isTh
+                    ? "โหมดเริ่มต้นอนุญาตเฉพาะ localhost (127.0.0.1) กดสร้าง API Key หากต้องการล็อกสิทธิ์หรือใช้ผ่าน Tunnel"
+                    : "Localhost (127.0.0.1) works with zero setup; generate a key to enforce Bearer / X-API-Key auth."}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleGenerateKey}
+                  className="instrument-button-primary px-3.5 text-xs flex items-center gap-1.5 shrink-0"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  {isTh ? "สร้าง API Key" : "Generate API Key"}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Ready-to-Paste MCP Config */}
+          <div className="space-y-2.5 pt-2 border-t border-app-border">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex bg-app-bg p-0.5 rounded-lg border border-app-border text-xs">
+                <button
+                  type="button"
+                  onClick={() => setMcpTab("http")}
+                  className={`px-3 py-1 rounded-md font-medium transition-colors ${
+                    mcpTab === "http"
+                      ? "bg-app-surface text-app-text shadow-xs"
+                      : "text-app-muted hover:text-app-text"
+                  }`}
+                >
+                  HTTP MCP (/mcp)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMcpTab("stdio")}
+                  className={`px-3 py-1 rounded-md font-medium transition-colors ${
+                    mcpTab === "stdio"
+                      ? "bg-app-surface text-app-text shadow-xs"
+                      : "text-app-muted hover:text-app-text"
+                  }`}
+                >
+                  Stdio (Claude / Cursor)
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(activeSnippet);
+                  setCopiedConfig(true);
+                  setTimeout(() => setCopiedConfig(false), 2000);
+                }}
+                className="instrument-button px-3 text-xs flex items-center gap-1.5"
+              >
+                {copiedConfig ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedConfig ? (isTh ? "คัดลอก Config แล้ว" : "Copied Config") : (isTh ? "คัดลอก MCP Config" : "Copy MCP Config")}
+              </button>
+            </div>
+
+            <pre className="p-3.5 rounded-xl border border-app-border bg-app-bg/70 text-xs font-mono text-app-text overflow-x-auto leading-relaxed">
+              {activeSnippet}
+            </pre>
           </div>
         </div>
       </div>

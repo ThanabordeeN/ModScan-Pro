@@ -89,7 +89,7 @@ export default function Home() {
                 {t("home_title")}
               </h1>
               <span className="px-2 py-0.5 rounded-instrument-full text-[11px] font-mono font-medium bg-instrument-accent/10 text-instrument-accent">
-                v1.4.2
+                v1.4.3
               </span>
             </div>
             <p className="text-sm text-app-muted mt-1">
@@ -146,7 +146,7 @@ export default function Home() {
           <span className="text-xs font-semibold text-app-text tracking-tight">
             {t("whats_new_title")}
           </span>
-          <span className="text-[11px] font-mono text-app-muted">v1.4.2</span>
+          <span className="text-[11px] font-mono text-app-muted">v1.4.3</span>
         </div>
         <div className="divide-y divide-app-border">
           {releaseNotes.map((item) => (

@@ -4,6 +4,14 @@ All notable changes to ModScan Pro Community are documented here.
 
 ---
 
+## [v1.4.3] — 2026-12-22
+
+### New Features
+- **Built-in MCP Server (`HTTP /mcp` & `stdio`)** — Connect Claude Desktop, Cursor, Antigravity, VS Code, or any Model Context Protocol client directly to ModScan via Streamable HTTP (`http://127.0.0.1:3456/mcp`) or `electron/mcp-server.js` (`modscan-mcp`) exposing 28 tools (`modscan_get_health`, `modscan_get_state`, `modscan_list_profiles`, and all 25 Automation actions) plus `modscan://state` and `modscan://profiles` resources
+- **In-App API Key Management (`/remote`)** — Generate, reveal, copy, rotate, or disable a persistent Automation & MCP API key (`ms_...`) right inside the Remote Access page with one-click copyable MCP client configs and `Authorization: Bearer` / `X-API-Key` support (while `MODSCAN_API_TOKEN` remains supported as an environment override)
+
+---
+
 ## [v1.4.2] — 2026-12-22
 
 ### UX & Workflow Improvements

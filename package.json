@@ -1,6 +1,6 @@
 {
   "name": "modbus-scanner",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "ModScan Pro Community - Open Source Modbus Scanner and Diagnostic Tool",
   "homepage": "https://modscan.nounxlab.com",
   "author": {
@@ -10,6 +10,9 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "main": "electron/main.js",
+  "bin": {
+    "modscan-mcp": "./electron/mcp-server.js"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

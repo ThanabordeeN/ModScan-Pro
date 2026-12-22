@@ -214,6 +214,30 @@ interface ElectronWindow extends Window {
         content: string,
         encoding?: "utf8" | "base64",
       ) => Promise<{ success: boolean; filePath?: string; bytes?: number; error?: string }>;
+      getAuthConfig: () => Promise<{
+        authRequired: boolean;
+        envLocked: boolean;
+        apiKey: string | null;
+        maskedKey: string | null;
+        port: number;
+        mcpUrl: string;
+      }>;
+      generateApiKey: () => Promise<{
+        authRequired: boolean;
+        envLocked: boolean;
+        apiKey: string | null;
+        maskedKey: string | null;
+        port: number;
+        mcpUrl: string;
+      }>;
+      clearApiKey: () => Promise<{
+        authRequired: boolean;
+        envLocked: boolean;
+        apiKey: string | null;
+        maskedKey: string | null;
+        port: number;
+        mcpUrl: string;
+      }>;
     };
   };
 }
@@ -832,5 +856,40 @@ export const automationAPI = {
       return api.automation.saveOutput(filePath, content, encoding);
     }
     return { success: false, error: "File save unavailable in web mode" };
+  },
+  async getAuthConfig(): Promise<{
+    authRequired: boolean;
+    envLocked: boolean;
+    apiKey: string | null;
+    maskedKey: string | null;
+    port: number;
+    mcpUrl: string;
+  }> {
+    const api = getElectronAPI();
+    if (api?.automation?.getAuthConfig) {
+      return api.automation.getAuthConfig();
+    }
+    return {
+      authRequired: false,
+      envLocked: false,
+      apiKey: null,
+      maskedKey: null,
+      port: 3456,
+      mcpUrl: "http://127.0.0.1:3456/mcp",
+    };
+  },
+  async generateApiKey() {
+    const api = getElectronAPI();
+    if (api?.automation?.generateApiKey) {
+      return api.automation.generateApiKey();
+    }
+    return this.getAuthConfig();
+  },
+  async clearApiKey() {
+    const api = getElectronAPI();
+    if (api?.automation?.clearApiKey) {
+      return api.automation.clearApiKey();
+    }
+    return this.getAuthConfig();
   },
 };

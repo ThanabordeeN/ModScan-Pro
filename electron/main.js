@@ -17,9 +17,14 @@ const logger = require('./logger');
 
 // Multi-window manager: windowId -> BrowserWindow
 const windowManager = new Map();
-const automationManager = createAutomationManager({ windowManager, logger });
-let server;
 const PORT = Number(process.env.MODSCAN_PORT) || 3456; // Use configurable or default local port
+const automationManager = createAutomationManager({
+  windowManager,
+  logger,
+  port: PORT,
+  getStoragePath: () => path.join(app.getPath('userData'), 'automation-config.json'),
+});
+let server;
 
 // Get the correct path for static files
 function getStaticPath() {

@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { createMcpHandler } = require('./mcp');
 
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
 const DEFAULT_COMMAND_TIMEOUT_MS = 15000;
@@ -101,12 +102,104 @@ function sendJson(res, statusCode, data) {
     'Content-Type': 'application/json',
     'Access-Control-Allow-Origin': 'http://127.0.0.1',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
   });
   res.end(JSON.stringify(data));
 }
 
-function createAutomationManager({ windowManager, logger, apiToken = process.env.MODSCAN_API_TOKEN || null, appVersion = '1.4.2' }) {
+function createAutomationManager({
+  windowManager,
+  logger,
+  apiToken = process.env.MODSCAN_API_TOKEN || process.env.MODSCAN_API_KEY || null,
+  appVersion = '1.4.3',
+  port = Number(process.env.MODSCAN_PORT) || 3456,
+  storagePath = null,
+  getStoragePath = null,
+}) {
+  const envLocked = Boolean(apiToken);
+  let resolvedStoragePath = storagePath;
+  let storedApiKey = null;
+
+  function loadStoredApiKey() {
+    if (envLocked) return;
+    if (!resolvedStoragePath && typeof getStoragePath === 'function') {
+      try {
+        resolvedStoragePath = getStoragePath();
+      } catch {
+        return;
+      }
+    }
+    if (!resolvedStoragePath) return;
+    try {
+      if (fs.existsSync(resolvedStoragePath)) {
+        const parsed = JSON.parse(fs.readFileSync(resolvedStoragePath, 'utf8'));
+        if (parsed && typeof parsed.apiKey === 'string' && parsed.apiKey.trim()) {
+          storedApiKey = parsed.apiKey.trim();
+        }
+      }
+    } catch {
+      /* ignore corrupt config */
+    }
+  }
+
+  function saveStoredApiKey(nextKey) {
+    if (!resolvedStoragePath && typeof getStoragePath === 'function') {
+      try {
+        resolvedStoragePath = getStoragePath();
+      } catch {
+        return;
+      }
+    }
+    if (!resolvedStoragePath) return;
+    try {
+      fs.mkdirSync(path.dirname(resolvedStoragePath), { recursive: true });
+      fs.writeFileSync(
+        resolvedStoragePath,
+        JSON.stringify({ apiKey: nextKey || null }, null, 2),
+        'utf8',
+      );
+    } catch (err) {
+      if (logger) logger.error('Failed to persist automation API key:', err);
+    }
+  }
+
+  function activeToken() {
+    return envLocked ? apiToken : storedApiKey;
+  }
+
+  function getAuthConfig() {
+    const active = activeToken();
+    const masked =
+      active && active.length > 10
+        ? `${active.slice(0, 6)}••••••${active.slice(-4)}`
+        : active
+          ? '••••••••'
+          : null;
+    return {
+      authRequired: Boolean(active),
+      envLocked,
+      apiKey: envLocked ? null : active,
+      maskedKey: masked,
+      port,
+      mcpUrl: `http://127.0.0.1:${port}/mcp`,
+    };
+  }
+
+  function generateApiKey() {
+    if (envLocked) return getAuthConfig();
+    storedApiKey = `ms_${crypto.randomBytes(20).toString('hex')}`;
+    saveStoredApiKey(storedApiKey);
+    return getAuthConfig();
+  }
+
+  function clearApiKey() {
+    if (envLocked) return getAuthConfig();
+    storedApiKey = null;
+    saveStoredApiKey(null);
+    return getAuthConfig();
+  }
+
+  loadStoredApiKey();
   let latestState = {
     route: '/',
     demoMode: false,
@@ -142,18 +235,25 @@ function createAutomationManager({ windowManager, logger, apiToken = process.env
     const headers = req.headers || {};
     const remoteAddr = req.socket?.remoteAddress;
     const remoteOrTunneled = isTunnelRequest(req) || !isLoopbackAddress(remoteAddr);
+    const active = activeToken();
 
-    if (apiToken) {
+    if (active) {
       const auth = headers.authorization || '';
-      const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-      return { ok: timingSafeEqualStr(token, apiToken), status: 401, error: 'Missing or invalid Bearer token' };
+      const bearerToken = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+      const headerKey = typeof headers['x-api-key'] === 'string' ? headers['x-api-key'].trim() : '';
+      const candidate = bearerToken || headerKey;
+      return {
+        ok: timingSafeEqualStr(candidate, active),
+        status: 401,
+        error: 'Missing or invalid Bearer token / X-API-Key',
+      };
     }
 
     if (remoteOrTunneled) {
       return {
         ok: false,
         status: 403,
-        error: 'Automation API requires localhost access unless MODSCAN_API_TOKEN is configured',
+        error: 'Automation API requires localhost access unless an API key or MODSCAN_API_TOKEN is configured',
       };
     }
 
@@ -261,11 +361,30 @@ function createAutomationManager({ windowManager, logger, apiToken = process.env
     return { success: true, filePath: resolved, bytes: Buffer.byteLength(data) };
   }
 
+  function getHealthSummary() {
+    return {
+      ok: true,
+      version: appVersion,
+      clients: sseClients.size,
+      windowCount: windowManager ? windowManager.size : 0,
+      authRequired: Boolean(activeToken()),
+      mcpEndpoint: '/mcp',
+    };
+  }
+
+  const mcpHandler = createMcpHandler({
+    actionCatalog: ACTION_CATALOG,
+    getHealth: () => getHealthSummary(),
+    getState: () => ({ ok: true, updatedAt: stateUpdatedAt, state: latestState }),
+    dispatchCommand,
+  });
+
   async function handleHttpRequest(req, res) {
     const rawUrl = req.url || '/';
     const pathname = rawUrl.split('?')[0];
 
-    if (!pathname.startsWith('/api/automation') && !pathname.startsWith('/api/v1/')) {
+    const isMcpRoute = pathname === '/mcp' || pathname === '/api/mcp';
+    if (!pathname.startsWith('/api/automation') && !pathname.startsWith('/api/v1/') && !isMcpRoute) {
       return false;
     }
 
@@ -273,26 +392,47 @@ function createAutomationManager({ windowManager, logger, apiToken = process.env
       res.writeHead(204, {
         'Access-Control-Allow-Origin': 'http://127.0.0.1',
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
       });
       res.end();
       return true;
     }
 
     if (pathname === '/api/automation/health' && req.method === 'GET') {
-      sendJson(res, 200, {
-        ok: true,
-        version: appVersion,
-        clients: sseClients.size,
-        windowCount: windowManager ? windowManager.size : 0,
-        authRequired: Boolean(apiToken),
-      });
+      sendJson(res, 200, getHealthSummary());
       return true;
     }
 
     const auth = isAuthorized(req);
     if (!auth.ok) {
       sendJson(res, auth.status, { ok: false, error: auth.error });
+      return true;
+    }
+
+    if (isMcpRoute) {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: 'MCP HTTP endpoint accepts POST JSON-RPC 2.0 requests' });
+        return true;
+      }
+      try {
+        const body = await readJsonBody(req);
+        const reply = await mcpHandler.handleMessage(body);
+        if (reply === null) {
+          res.writeHead(202, {
+            'Access-Control-Allow-Origin': 'http://127.0.0.1',
+            'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-API-Key',
+          });
+          res.end();
+        } else {
+          sendJson(res, 200, reply);
+        }
+      } catch (err) {
+        sendJson(res, err.statusCode || 400, {
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32700, message: err.message || 'Invalid JSON payload' },
+        });
+      }
       return true;
     }
 
@@ -356,6 +496,7 @@ function createAutomationManager({ windowManager, logger, apiToken = process.env
   }
 
   function registerIpc(ipcMain) {
+    loadStoredApiKey();
     ipcMain.on('automation:sync-state', (_event, state) => updateState(state));
     ipcMain.on('automation:emit-event', (_event, packet) => {
       if (packet && packet.eventName) emitEvent(packet.eventName, packet.data);
@@ -368,6 +509,9 @@ function createAutomationManager({ windowManager, logger, apiToken = process.env
         return { success: false, error: err.message };
       }
     });
+    ipcMain.handle('automation:get-auth-config', async () => getAuthConfig());
+    ipcMain.handle('automation:generate-api-key', async () => generateApiKey());
+    ipcMain.handle('automation:clear-api-key', async () => clearApiKey());
   }
 
   function dispose() {
@@ -389,6 +533,9 @@ function createAutomationManager({ windowManager, logger, apiToken = process.env
     emitEvent,
     handleCommandResult,
     dispatchCommand,
+    getAuthConfig,
+    generateApiKey,
+    clearApiKey,
     dispose,
     getLatestState: () => latestState,
   };

@@ -16,6 +16,7 @@ import {
   Layers,
 } from "lucide-react";
 import ConnectionSettings from "@/components/ConnectionSettings";
+import ProfileSelect from "@/components/ProfileSelect";
 import { useModbus } from "@/context/ModbusContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useProject } from "@/context/ProjectContext";
@@ -25,8 +26,10 @@ import {
   getAllAvailableProfiles,
   getDeviceProfileById,
   mergeProfileIntoWorkspace,
+  removeProfileFromWorkspace,
   getSlaveProfileBindings,
   setSlaveProfileBinding,
+  clearSlaveProfileBinding,
 } from "@/lib/device-profiles";
 
 export default function ScanPage() {
@@ -60,16 +63,10 @@ export default function ScanPage() {
   const { deviceAliases, setAlias, registerAliases, setRegisterAliases } = useProject();
 
   const availableProfiles = useMemo(() => getAllAvailableProfiles(), []);
-  const profileCategories = useMemo(
-    () => Array.from(new Set(availableProfiles.map((p) => p.category))),
-    [availableProfiles],
-  );
   const [slaveBindings, setSlaveBindings] = useState<Record<number, string>>(() =>
     getSlaveProfileBindings(),
   );
-  const [batchProfileId, setBatchProfileId] = useState<string>(
-    () => availableProfiles[0]?.id || "eastron-sdm630",
-  );
+  const [batchProfileId, setBatchProfileId] = useState<string>("");
   const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
 
   const readStoredCards = (): DashboardCard[] => {
@@ -85,7 +82,24 @@ export default function ScanPage() {
   };
 
   const applyProfileToSlave = (slaveId: number, profileId: string) => {
-    if (!profileId) return;
+    if (!profileId) {
+      const cleaned = removeProfileFromWorkspace(slaveId, {
+        readRanges,
+        dashboardCards: readStoredCards(),
+      });
+      setReadRanges(cleaned.readRanges);
+      if (typeof window !== "undefined") {
+        setWindowItem("dashboard_cards", JSON.stringify(cleaned.dashboardCards));
+      }
+      setSlaveBindings(clearSlaveProfileBinding(slaveId));
+      setProfileFeedback(
+        language === "th"
+          ? `ยกเลิกโปรไฟล์ของ ID ${slaveId} แล้ว (ยังเก็บค่าที่ตั้งเองไว้)`
+          : `Cleared profile for Slave ID ${slaveId} (manual configuration preserved)`,
+      );
+      return;
+    }
+
     const profile = getDeviceProfileById(profileId);
     if (!profile) return;
 
@@ -118,8 +132,36 @@ export default function ScanPage() {
   };
 
   const handleBatchApplyToOnline = () => {
+    if (scannedDevices.length === 0) return;
+
+    if (!batchProfileId) {
+      let workingRanges = [...readRanges];
+      let workingCards = readStoredCards();
+      let nextBindings = { ...slaveBindings };
+      for (const dev of scannedDevices) {
+        const cleaned = removeProfileFromWorkspace(dev.address, {
+          readRanges: workingRanges,
+          dashboardCards: workingCards,
+        });
+        workingRanges = cleaned.readRanges;
+        workingCards = cleaned.dashboardCards;
+        nextBindings = clearSlaveProfileBinding(dev.address);
+      }
+      setReadRanges(workingRanges);
+      if (typeof window !== "undefined") {
+        setWindowItem("dashboard_cards", JSON.stringify(workingCards));
+      }
+      setSlaveBindings(nextBindings);
+      setProfileFeedback(
+        language === "th"
+          ? `ล้างโปรไฟล์ทั้งหมดจาก ${scannedDevices.length} อุปกรณ์ที่ออนไลน์แล้ว`
+          : `Cleared profiles across ${scannedDevices.length} online devices`,
+      );
+      return;
+    }
+
     const profile = getDeviceProfileById(batchProfileId);
-    if (!profile || scannedDevices.length === 0) return;
+    if (!profile) return;
 
     let workingRanges = [...readRanges];
     let workingCards = readStoredCards();
@@ -353,31 +395,45 @@ export default function ScanPage() {
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
-                          <select
+                          <ProfileSelect
+                            profiles={availableProfiles}
                             value={batchProfileId}
-                            onChange={(e) => setBatchProfileId(e.target.value)}
-                            className="instrument-input text-xs max-w-xs"
-                          >
-                            {profileCategories.map((cat) => (
-                              <optgroup key={cat} label={cat}>
-                                {availableProfiles
-                                  .filter((p) => p.category === cat)
-                                  .map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                      {p.manufacturer} {p.model}
-                                    </option>
-                                  ))}
-                              </optgroup>
-                            ))}
-                          </select>
+                            onChange={setBatchProfileId}
+                            compact
+                            className="min-w-[240px] max-w-xs flex-1"
+                            placeholder={
+                              language === "th"
+                                ? "— ไม่เลือกโปรไฟล์ (ล้างที่ผูกไว้) —"
+                                : "— No profile (clear bindings) —"
+                            }
+                            emptyLabel={
+                              language === "th"
+                                ? "— ไม่เลือกโปรไฟล์ (ล้างทั้งหมด) —"
+                                : "— No profile (clear bindings) —"
+                            }
+                            searchPlaceholder={
+                              language === "th"
+                                ? "พิมพ์ค้นหา เช่น SDM630, Huawei, XY-MD02…"
+                                : "Search SDM630, Huawei, XY-MD02…"
+                            }
+                            ariaLabel="Quick-assign profile"
+                          />
                           <button
                             type="button"
                             onClick={handleBatchApplyToOnline}
-                            className="instrument-button-primary text-xs px-3 py-1.5 whitespace-nowrap"
+                            className={
+                              batchProfileId
+                                ? "instrument-button-primary text-xs px-3 py-1.5 whitespace-nowrap"
+                                : "instrument-button text-xs px-3 py-1.5 whitespace-nowrap"
+                            }
                           >
-                            {language === "th"
-                              ? `ใช้กับทั้งหมด (${scannedDevices.length})`
-                              : `Apply All (${scannedDevices.length})`}
+                            {batchProfileId
+                              ? language === "th"
+                                ? `ใช้กับทั้งหมด (${scannedDevices.length})`
+                                : `Apply All (${scannedDevices.length})`
+                              : language === "th"
+                                ? `ล้างทั้งหมด (${scannedDevices.length})`
+                                : `Clear All (${scannedDevices.length})`}
                           </button>
                           <button
                             type="button"
@@ -512,29 +568,31 @@ export default function ScanPage() {
                                 </td>
                                 <td onClick={(e) => e.stopPropagation()}>
                                   {!isRemoved ? (
-                                    <select
-                                      aria-label={`Profile for Slave ID ${device.address}`}
+                                    <ProfileSelect
+                                      profiles={availableProfiles}
                                       value={boundProfileId}
-                                      onChange={(e) =>
-                                        applyProfileToSlave(device.address, e.target.value)
+                                      onChange={(nextId) =>
+                                        applyProfileToSlave(device.address, nextId)
                                       }
-                                      className="instrument-input text-xs min-w-[190px] max-w-[240px]"
-                                    >
-                                      <option value="">
-                                        {language === "th" ? "เลือกรุ่นอุปกรณ์…" : "Select profile…"}
-                                      </option>
-                                      {profileCategories.map((cat) => (
-                                        <optgroup key={cat} label={cat}>
-                                          {availableProfiles
-                                            .filter((p) => p.category === cat)
-                                            .map((p) => (
-                                              <option key={p.id} value={p.id}>
-                                                {p.manufacturer} {p.model}
-                                              </option>
-                                            ))}
-                                        </optgroup>
-                                      ))}
-                                    </select>
+                                      compact
+                                      className="min-w-[210px] max-w-[260px]"
+                                      placeholder={
+                                        language === "th"
+                                          ? "— ไม่ใช้โปรไฟล์ (ตั้งค่าเอง) —"
+                                          : "— No profile (manual) —"
+                                      }
+                                      emptyLabel={
+                                        language === "th"
+                                          ? "— ไม่ใช้โปรไฟล์ (ตั้งค่าเอง) —"
+                                          : "— No profile (manual / clear) —"
+                                      }
+                                      searchPlaceholder={
+                                        language === "th"
+                                          ? "พิมพ์ค้นหารุ่นอุปกรณ์…"
+                                          : "Type to search device profile…"
+                                      }
+                                      ariaLabel={`Profile for Slave ID ${device.address}`}
+                                    />
                                   ) : (
                                     <span className="text-xs text-app-muted">—</span>
                                   )}

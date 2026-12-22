@@ -19,6 +19,7 @@ const ACTION_CATALOG = [
   { action: 'read.addCard', rest: 'POST /api/v1/read/add-card', description: 'Add a register polling card to Read & Poll', payload: { name: 'string?', slaveAddress: 'number', functionCode: '1 | 2 | 3 | 4', registerAddress: 'number (0-based or 40001 if 1-based)', quantity: 'number', decodeFormat: 'string?', byteOrder: 'ABCD | CDAB | BADC | DCBA?', scaleFactor: 'number?', scaleOffset: 'number?', unit: 'string?' } },
   { action: 'read.updateCard', rest: 'POST /api/v1/read/update-card', description: 'Update fields on an existing Read & Poll card', payload: { cardId: 'string', updates: 'object' } },
   { action: 'read.removeCard', rest: 'POST /api/v1/read/remove-card', description: 'Remove a Read & Poll card', payload: { cardId: 'string' } },
+  { action: 'read.clearCards', rest: 'POST /api/v1/read/clear-cards', description: 'Remove all Read & Poll cards (or all for a Slave ID)', payload: { slaveAddress: 'number?' } },
   { action: 'read.setAddressMode', rest: 'POST /api/v1/read/address-mode', description: 'Switch 0-based vs 1-based (40001) display mode', payload: { mode: '0-based | 1-based' } },
   { action: 'read.setInterval', rest: 'POST /api/v1/read/interval', description: 'Set Read & Poll interval/timeout in ms', payload: { interval: 'number?', timeout: 'number?' } },
   { action: 'read.start', rest: 'POST /api/v1/read/start', description: 'Start live sequential polling', payload: {} },
@@ -105,7 +106,7 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
-function createAutomationManager({ windowManager, logger, apiToken = process.env.MODSCAN_API_TOKEN || null, appVersion = '1.4.1' }) {
+function createAutomationManager({ windowManager, logger, apiToken = process.env.MODSCAN_API_TOKEN || null, appVersion = '1.4.2' }) {
   let latestState = {
     route: '/',
     demoMode: false,

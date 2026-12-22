@@ -74,6 +74,9 @@ describe('Modbus TCP Simulator End-to-End Integration', () => {
         if (offlineUnitIds.has(unitID) || !holdingRegs[unitID]) {
           return Promise.reject({ modbusErrorCode: 0x0b });
         }
+        if (addr === 999) {
+          return Promise.reject({ modbusErrorCode: 0x02 });
+        }
         return holdingRegs[unitID][addr] ?? 0;
       },
       getInputRegister(addr: number, unitID: number) {
@@ -340,5 +343,46 @@ describe('Modbus TCP Simulator End-to-End Integration', () => {
     const diff = compareSessionSnapshots(baseSnap, pmSnap);
     expect(diff.onlineCountDelta).toBe(-1);
     expect(diff.missingDeviceIds).toEqual([2]);
+  });
+
+  test('verifies Keep-Alive reuse, block coalescing, TX/RX hex frames, and Exception 02 diagnosis over real TCP socket', async () => {
+    diagnosticService.clearFrames();
+    const queue = new ModbusQueue();
+    queue.connectionConfig = tcpConn();
+    queue.timeout = 300;
+    queue.running = true;
+    queue.cards = [
+      { cardId: 'part-1', slaveAddress: 1, functionCode: 3, registerAddress: 0, quantity: 2 },
+      { cardId: 'part-2', slaveAddress: 1, functionCode: 3, registerAddress: 2, quantity: 2 },
+      { cardId: 'bad-addr', slaveAddress: 1, functionCode: 3, registerAddress: 999, quantity: 1 },
+    ];
+    for (const c of queue.cards) {
+      queue.cardResults[c.cardId] = { success: false, data: null, error: null, lastUpdated: null };
+    }
+
+    await queue._pollAll();
+    await queue._pollAll();
+    await queue._pollAll();
+
+    const status = queue.getStatus();
+    queue.stop();
+
+    // 1. Keep-Alive reused across cycles 2 and 3
+    expect(status.stats.keepAliveReuses).toBeGreaterThanOrEqual(2);
+    expect(status.stats.reconnectCount).toBe(0);
+
+    // 2. Contiguous cards [0..1] + [2..3] coalesced into one read per cycle -> 3 saves over 3 cycles
+    expect(status.stats.coalescedSaves).toBeGreaterThanOrEqual(3);
+    expect(status.results['part-1']?.data).toEqual([2305, 5000]);
+    expect(status.results['part-2']?.data).toEqual([0x4366, 0x6666]);
+
+    // 3. Wire TX/RX hex frames captured from real socket + Exception 02 diagnosis
+    expect(status.recentFrames.length).toBeGreaterThanOrEqual(4);
+    const okFrame = status.recentFrames.find((f: { ok: boolean }) => f.ok);
+    const excFrame = status.recentFrames.find((f: { exceptionCode?: number | null }) => f.exceptionCode === 2);
+    expect(okFrame?.txHex).toMatch(/^[0-9A-F]{2}( [0-9A-F]{2})+$/);
+    expect(okFrame?.rxHex).toMatch(/^[0-9A-F]{2}( [0-9A-F]{2})+$/);
+    expect(excFrame?.diagnosisHint).toContain('Exception 02');
+    expect(diagnosticService.getFrames(50).length).toBeGreaterThanOrEqual(4);
   });
 });

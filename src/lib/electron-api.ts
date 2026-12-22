@@ -712,13 +712,25 @@ export const diagnosticAPI = {
 
   async getFrames(limit?: number): Promise<{ success: boolean; frames: ModbusFrameLog[] }> {
     const api = getElectronAPI();
-    if (api?.diagnostic) return api.diagnostic.getFrames(limit);
+    if (api?.diagnostic?.getFrames) {
+      try {
+        return await api.diagnostic.getFrames(limit);
+      } catch {
+        return { success: true, frames: [] };
+      }
+    }
     return { success: true, frames: [] };
   },
 
   async clearFrames(): Promise<{ success: boolean }> {
     const api = getElectronAPI();
-    if (api?.diagnostic) return api.diagnostic.clearFrames();
+    if (api?.diagnostic?.clearFrames) {
+      try {
+        return await api.diagnostic.clearFrames();
+      } catch {
+        return { success: true };
+      }
+    }
     return { success: true };
   },
 

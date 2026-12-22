@@ -13,14 +13,14 @@ import {
 import { useLanguage } from "@/context/LanguageContext";
 
 export default function Home() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const isTh = language === "th";
   const features = [
     {
       href: "/read",
       icon: Globe,
-      title: "Unified Dashboard",
-      description:
-        "Sequential multi-device polling, decoding, custom scaling, and live trend plots.",
+      title: t("nav_read"),
+      description: t("dashboard_subtitle"),
     },
     {
       href: "/scan",
@@ -32,8 +32,7 @@ export default function Home() {
       href: "/topology",
       icon: Network,
       title: t("nav_topology"),
-      description:
-        "Visual map of discovered RS-485 and TCP nodes with response latency.",
+      description: t("topo_subtitle"),
     },
     {
       href: "/change-address",
@@ -45,15 +44,15 @@ export default function Home() {
       href: "/remote",
       icon: PenLine,
       title: t("nav_remote"),
-      description:
-        "Password-protected remote sessions through Cloudflare Quick Tunnel.",
+      description: isTh
+        ? "แชร์หน้าจอ ModScan ออนไลน์แบบใส่รหัสผ่าน ผ่าน Cloudflare Quick Tunnel"
+        : "Password-protected remote sessions through Cloudflare Quick Tunnel.",
     },
     {
       href: "/diagnostics",
       icon: Activity,
       title: t("nav_diagnostics"),
-      description:
-        "Error logs, write audit trail, session snapshots, and diagnostic export.",
+      description: t("diag_subtitle"),
     },
   ];
 
@@ -90,11 +89,11 @@ export default function Home() {
                 {t("home_title")}
               </h1>
               <span className="px-2 py-0.5 rounded-instrument-full text-[11px] font-mono font-medium bg-instrument-accent/10 text-instrument-accent">
-                v1.4.1
+                v1.4.2
               </span>
             </div>
             <p className="text-sm text-app-muted mt-1">
-              Modbus RTU & TCP diagnostics, polling, and commissioning workspace.
+              {t("home_subtitle")}
             </p>
           </div>
         </div>
@@ -147,7 +146,7 @@ export default function Home() {
           <span className="text-xs font-semibold text-app-text tracking-tight">
             {t("whats_new_title")}
           </span>
-          <span className="text-[11px] font-mono text-app-muted">v1.4.1</span>
+          <span className="text-[11px] font-mono text-app-muted">v1.4.2</span>
         </div>
         <div className="divide-y divide-app-border">
           {releaseNotes.map((item) => (

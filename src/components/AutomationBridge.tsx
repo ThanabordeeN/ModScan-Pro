@@ -316,7 +316,25 @@ export default function AutomationBridge() {
             if (cards.length > 0) setWindowItem("dashboard_cards", JSON.stringify(cards));
             else removeWindowItem("dashboard_cards");
             window.dispatchEvent(new CustomEvent("modscan:read-command", { detail: { action, cardId, cards } }));
+            syncNow({ cards });
             result = { cardId, cardsCount: cards.length };
+            break;
+          }
+
+          case "read.clearCards": {
+            const slaveFilter =
+              typeof payload.slaveAddress === "number" ? Number(payload.slaveAddress) : null;
+            const remaining =
+              slaveFilter !== null
+                ? readStoredCards().filter((c) => Number(c.slaveAddress) !== slaveFilter)
+                : [];
+            if (remaining.length > 0) setWindowItem("dashboard_cards", JSON.stringify(remaining));
+            else removeWindowItem("dashboard_cards");
+            window.dispatchEvent(
+              new CustomEvent("modscan:read-command", { detail: { action: "read.setCards", cards: remaining } }),
+            );
+            syncNow({ cards: remaining });
+            result = { cleared: true, remainingCount: remaining.length };
             break;
           }
 
@@ -467,8 +485,14 @@ export default function AutomationBridge() {
             ctx.modbus.setReadRanges(merged.readRanges);
             ctx.project.setRegisterAliases(merged.registerAliases);
             setWindowItem("dashboard_cards", JSON.stringify(merged.dashboardCards));
+            window.dispatchEvent(
+              new CustomEvent("modscan:read-command", {
+                detail: { action: "read.setCards", cards: merged.dashboardCards },
+              }),
+            );
             setSlaveProfileBinding(slaveId, profile.id);
             ctx.modbus.setSelectedSlaveId(slaveId);
+            syncNow({ cards: merged.dashboardCards });
             window.dispatchEvent(new CustomEvent("modscan:projects-sync"));
             result = {
               profileId: profile.id,

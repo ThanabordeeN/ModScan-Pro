@@ -279,6 +279,7 @@ export default function ReadPage() {
         case "read.addCard":
         case "read.updateCard":
         case "read.removeCard":
+        case "read.setCards":
           if (Array.isArray(detail.cards)) setCards(detail.cards);
           break;
         case "read.setAddressMode":

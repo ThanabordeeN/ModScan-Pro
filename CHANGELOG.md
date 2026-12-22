@@ -4,6 +4,19 @@ All notable changes to ModScan Pro Community are documented here.
 
 ---
 
+## [v1.4.2] — 2026-12-22
+
+### UX & Workflow Improvements
+- **Redesigned Projects & Commissioning Hub** — Streamlined into 2 clear views (`Workspace & Devices` and `Commissioning Report`) with a unified 5-column Device Directory & Profiles grid (inline alias, panel remark, profile selection, and quick add aligned vertically), live workspace summary strip, and sticky Live P2P Checkout Preview card before exporting `.xlsx`, PDF/HTML, or CSV
+- **Type-to-Search `ProfileSelect` Combobox** — Added searchable dropdown with `— No profile (manual / clear) —` and one-click clear (`×`) in both Unit Scan and Projects, plus `removeProfileFromWorkspace` so clearing a profile removes auto-generated cards without wiping manual settings
+- **Field-Engineer Copy Overhaul (TH & EN)** — Replaced awkward machine-translated and over-academic UI labels across Scan, Read & Poll, Write & Change Slave ID, Network Topology, Diagnostics, and Home with practical terminology actually used by industrial technicians (`Slave ID`, `Baud Rate`, `Response Latency`, `Master / Gateway`)
+
+### Fixes & Reliability
+- **Safe Diagnostic Frame IPC & `read.clearCards`** — Guarded `diagnosticAPI.getFrames`/`clearFrames` against older preload/IPC handlers and added `read.clearCards` action to the HTTP Automation Bridge
+- **Unmocked Modbus TCP Integration Tests** — Added real `modbus-serial` `ServerTCP` wire-level integration tests verifying Keep-Alive connection reuse, sequential register block coalescing, TX/RX hex frame capture, and Modbus `Exception 02` diagnostics
+
+---
+
 ## [v1.4.1] — 2026-12-22
 
 ### Fixes & Commissioning Reliability

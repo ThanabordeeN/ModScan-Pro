@@ -3,6 +3,7 @@ import {
   getDeviceProfileById,
   buildWorkspaceFromProfile,
   mergeProfileIntoWorkspace,
+  removeProfileFromWorkspace,
   parseMbmapJson,
 } from "./device-profiles";
 
@@ -118,6 +119,15 @@ describe("device-profiles", () => {
     expect(second.dashboardCards.some((c) => c.cardId.includes("xy-md02-s1"))).toBe(true);
     expect(second.dashboardCards.some((c) => c.cardId === "manual-1")).toBe(true);
     expect(second.dashboardCards.some((c) => c.cardId === "profile-other-s2-fc3-0")).toBe(true);
+
+    // Clearing profile for slave 1 keeps manual-1 and slave 2 intact
+    const cleared = removeProfileFromWorkspace(1, {
+      readRanges: second.readRanges,
+      dashboardCards: second.dashboardCards,
+    });
+    expect(cleared.dashboardCards.some((c) => c.cardId.includes("xy-md02-s1"))).toBe(false);
+    expect(cleared.dashboardCards.some((c) => c.cardId === "manual-1")).toBe(true);
+    expect(cleared.dashboardCards.some((c) => c.cardId === "profile-other-s2-fc3-0")).toBe(true);
   });
 
   test("parseMbmapJson parses nobrega8/mbmap-library schema accurately", () => {

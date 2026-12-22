@@ -571,6 +571,16 @@ export function setSlaveProfileBinding(slaveId: number, profileId: string): Reco
   return next;
 }
 
+export function clearSlaveProfileBinding(slaveId: number): Record<number, string> {
+  const current = getSlaveProfileBindings();
+  const next = { ...current };
+  delete next[slaveId];
+  if (typeof window !== "undefined") {
+    setWindowItem(SLAVE_PROFILE_BINDINGS_KEY, JSON.stringify(next));
+  }
+  return next;
+}
+
 export function getDeviceProfileById(id: string): DeviceProfile | undefined {
   return getAllAvailableProfiles().find((p) => p.id === id);
 }
@@ -865,5 +875,26 @@ export function mergeProfileIntoWorkspace(
       ...current.registerAliases,
       ...built.registerAliases,
     },
+  };
+}
+
+/**
+ * Removes profile-generated ranges and cards for a given Slave ID while
+ * preserving manually configured cards and other Slave IDs.
+ */
+export function removeProfileFromWorkspace(
+  slaveId: number,
+  current: {
+    readRanges: ReadRange[];
+    dashboardCards: DashboardCard[];
+  },
+): {
+  readRanges: ReadRange[];
+  dashboardCards: DashboardCard[];
+} {
+  const slaveProfilePrefix = new RegExp(`^profile-.+-s${slaveId}-fc`);
+  return {
+    readRanges: current.readRanges.filter((r) => !slaveProfilePrefix.test(r.id)),
+    dashboardCards: current.dashboardCards.filter((c) => !slaveProfilePrefix.test(c.cardId)),
   };
 }

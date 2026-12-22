@@ -1,9 +1,4 @@
 import type { Metadata } from "next";
-import {
-  IBM_Plex_Sans_Thai,
-  IBM_Plex_Sans,
-  IBM_Plex_Mono,
-} from "next/font/google";
 import "./globals.css";
 import { ModbusProvider } from "@/context/ModbusContext";
 import { LanguageProvider } from "@/context/LanguageContext";
@@ -12,24 +7,6 @@ import { ThemeProvider } from "@/context/ThemeContext";
 import Navigation from "@/components/Navigation";
 import RemoteGuard from "@/components/RemoteGuard";
 import UpdateNotification from "@/components/UpdateNotification";
-
-const ibmPlexSansThai = IBM_Plex_Sans_Thai({
-  weight: ["300", "400", "500", "600", "700"],
-  subsets: ["thai", "latin"],
-  variable: "--font-ibm-plex-sans-thai",
-});
-
-const ibmPlexSans = IBM_Plex_Sans({
-  weight: ["300", "400", "500", "600", "700"],
-  subsets: ["latin"],
-  variable: "--font-ibm-plex-sans",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  weight: ["400", "500", "600"],
-  subsets: ["latin"],
-  variable: "--font-ibm-plex-mono",
-});
 
 export const metadata: Metadata = {
   title: "ModScan Pro Community - Address Scanner & Configuration Tool",
@@ -44,7 +21,7 @@ export default function RootLayout({
   return (
     <html lang="th">
       <body
-        className={`${ibmPlexSansThai.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} font-sans antialiased min-h-screen bg-app-bg text-app-text`}
+        className="font-sans antialiased min-h-screen bg-app-bg text-app-text"
       >
         <ThemeProvider>
           <ModbusProvider>

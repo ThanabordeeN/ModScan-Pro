@@ -85,6 +85,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
     submitFeedback: (feedback) => ipcRenderer.invoke('diagnostic:submit-feedback', feedback),
   },
 
+  // Automation & live UI control bridge
+  automation: {
+    onCommand: (callback) => {
+      const listener = (_event, command) => callback(command);
+      ipcRenderer.on('automation:command', listener);
+      return () => ipcRenderer.removeListener('automation:command', listener);
+    },
+    removeCommandListeners: () => ipcRenderer.removeAllListeners('automation:command'),
+    sendCommandResult: (message) => ipcRenderer.send('automation:command-result', message),
+    syncState: (state) => ipcRenderer.send('automation:sync-state', state),
+    emitEvent: (eventName, data) => ipcRenderer.send('automation:emit-event', { eventName, data }),
+    saveOutput: (filePath, content, encoding = 'utf8') =>
+      ipcRenderer.invoke('automation:save-output', { filePath, content, encoding }),
+  },
+
   // Utility
   isElectron: true,
 });

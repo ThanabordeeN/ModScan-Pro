@@ -122,7 +122,7 @@ export default function ScanPage() {
 
         <div className="flex gap-3">
           <button
-            onClick={startScan}
+            onClick={() => startScan()}
             disabled={isScanning || !isConnectionReady}
             className="flex-1 instrument-button-primary flex items-center justify-center gap-2"
           >

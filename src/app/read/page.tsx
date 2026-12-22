@@ -161,6 +161,17 @@ export default function ReadPage() {
           );
           if (snapshotRows.length > 0) {
             setWindowItem("modscan_latest_read_rows", JSON.stringify(snapshotRows));
+            window.dispatchEvent(
+              new CustomEvent("modscan:read-state", {
+                detail: {
+                  polling: true,
+                  addressMode,
+                  cards,
+                  latestReadRows: snapshotRows,
+                  emitDataEvent: true,
+                },
+              }),
+            );
           }
           if (isRecording) {
             const changedCards = cards.filter((card) => {
@@ -232,7 +243,59 @@ export default function ReadPage() {
       if (statusTimerRef.current) clearInterval(statusTimerRef.current);
     }
     return () => { if (statusTimerRef.current) clearInterval(statusTimerRef.current); };
-  }, [polling, pollInterval, cards, selectedRegisters, demoMode, scannedDevices, isRecording, recordMode, registerAliases, deviceAliases]);
+  }, [polling, pollInterval, cards, selectedRegisters, demoMode, scannedDevices, isRecording, recordMode, registerAliases, deviceAliases, addressMode]);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("modscan:read-state", {
+        detail: { polling, addressMode, cards },
+      }),
+    );
+  }, [polling, addressMode, cards]);
+
+  // Attach to active backend polling on mount and listen for real-time automation commands
+  useEffect(() => {
+    if (!demoMode) {
+      dashboardAPI.status().then((s) => {
+        if (s?.running) setPolling(true);
+      }).catch(() => {});
+    }
+
+    const onReadCommand = (ev: Event) => {
+      const detail = (ev as CustomEvent<{
+        action: string;
+        cards?: DashboardCard[];
+        mode?: AddressingMode;
+        interval?: number;
+        timeout?: number;
+      }>).detail;
+      if (!detail) return;
+      switch (detail.action) {
+        case "read.addCard":
+        case "read.updateCard":
+        case "read.removeCard":
+          if (Array.isArray(detail.cards)) setCards(detail.cards);
+          break;
+        case "read.setAddressMode":
+          if (detail.mode) setAddressMode(detail.mode);
+          break;
+        case "read.setInterval":
+          if (typeof detail.interval === "number") setPollInterval(detail.interval);
+          if (typeof detail.timeout === "number") setPollTimeout(detail.timeout);
+          break;
+        case "read.start":
+          setError(null);
+          setPolling(true);
+          break;
+        case "read.stop":
+          setPolling(false);
+          setStatus(null);
+          break;
+      }
+    };
+    window.addEventListener("modscan:read-command", onReadCommand);
+    return () => window.removeEventListener("modscan:read-command", onReadCommand);
+  }, [demoMode]);
 
   useEffect(() => {
     return () => {

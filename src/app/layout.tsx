@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/context/ThemeContext";
 import Navigation from "@/components/Navigation";
 import RemoteGuard from "@/components/RemoteGuard";
 import UpdateNotification from "@/components/UpdateNotification";
+import AutomationBridge from "@/components/AutomationBridge";
 
 export const metadata: Metadata = {
   title: "ModScan Pro Community - Address Scanner & Configuration Tool",
@@ -28,6 +29,7 @@ export default function RootLayout({
             <LanguageProvider>
               <ProjectProvider>
                   <RemoteGuard>
+                    <AutomationBridge />
                     <div className="flex min-h-screen">
                       <Navigation />
                       <div className="flex-1 flex flex-col min-w-0">

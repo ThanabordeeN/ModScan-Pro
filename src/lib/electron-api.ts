@@ -193,6 +193,25 @@ interface ElectronWindow extends Window {
       exportBundle: (options?: { feedback?: string }) => Promise<{ success: boolean; filePath?: string; cancelled?: boolean; error?: string }>;
       submitFeedback: (feedback: FeedbackPayload) => Promise<{ success: boolean; filePath?: string; cancelled?: boolean; error?: string }>;
     };
+    automation?: {
+      onCommand: (
+        callback: (command: { id: string; action: string; payload: Record<string, unknown> }) => void,
+      ) => () => void;
+      removeCommandListeners: () => void;
+      sendCommandResult: (message: {
+        id: string;
+        ok: boolean;
+        result?: unknown;
+        error?: string;
+      }) => void;
+      syncState: (state: Record<string, unknown>) => void;
+      emitEvent: (eventName: string, data: unknown) => void;
+      saveOutput: (
+        filePath: string,
+        content: string,
+        encoding?: "utf8" | "base64",
+      ) => Promise<{ success: boolean; filePath?: string; bytes?: number; error?: string }>;
+    };
   };
 }
 
@@ -751,5 +770,40 @@ export const windowAPI = {
   getWindowId(): string {
     const api = getElectronAPI();
     return api?.windowId || "default";
+  },
+};
+
+export const automationAPI = {
+  onCommand(
+    callback: (command: { id: string; action: string; payload: Record<string, unknown> }) => void,
+  ): () => void {
+    const api = getElectronAPI();
+    if (api?.automation) {
+      return api.automation.onCommand(callback);
+    }
+    return () => {};
+  },
+  sendCommandResult(message: { id: string; ok: boolean; result?: unknown; error?: string }) {
+    const api = getElectronAPI();
+    api?.automation?.sendCommandResult(message);
+  },
+  syncState(state: Record<string, unknown>) {
+    const api = getElectronAPI();
+    api?.automation?.syncState(state);
+  },
+  emitEvent(eventName: string, data: unknown) {
+    const api = getElectronAPI();
+    api?.automation?.emitEvent(eventName, data);
+  },
+  async saveOutput(
+    filePath: string,
+    content: string,
+    encoding: "utf8" | "base64" = "utf8",
+  ): Promise<{ success: boolean; filePath?: string; bytes?: number; error?: string }> {
+    const api = getElectronAPI();
+    if (api?.automation) {
+      return api.automation.saveOutput(filePath, content, encoding);
+    }
+    return { success: false, error: "File save unavailable in web mode" };
   },
 };

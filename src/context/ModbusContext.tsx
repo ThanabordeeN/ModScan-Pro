@@ -84,7 +84,12 @@ interface ModbusContextType {
   scanError: string | null;
   scannedCount: number;
   hasScanned: boolean;
-  startScan: () => Promise<void>;
+  startScan: (overrides?: {
+    startAddress?: number;
+    endAddress?: number;
+    timeout?: number;
+    force?: boolean;
+  }) => Promise<ModbusDevice[]>;
   cancelScan: () => Promise<void>;
 
   // Scan History
@@ -439,134 +444,172 @@ export function ModbusProvider({ children }: { children: ReactNode }) {
   }, [demoScannedDevices, setSelectedSlaveId]);
 
   // Scan Action
-  const startScan = useCallback(async () => {
-    requestStartProcess("scan", async () => {
-      if (!demoMode && !isConnectionReady) {
-        setScanError("Connection not configured");
-        return;
-      }
-      if (isScanningRef.current) return;
+  const startScan = useCallback(async (overrides?: {
+    startAddress?: number;
+    endAddress?: number;
+    timeout?: number;
+    force?: boolean;
+  }): Promise<ModbusDevice[]> => {
+    const targetStart = overrides?.startAddress ?? (scanStartAddr === "" ? 1 : scanStartAddr);
+    const targetEnd = overrides?.endAddress ?? (scanEndAddr === "" ? 10 : scanEndAddr);
+    const targetTimeout = overrides?.timeout ?? (scanTimeout === "" ? 500 : scanTimeout);
 
-      setIsScanning(true);
-      isScanningRef.current = true;
-      setScanError(null);
-      setPreviousScannedDevices(demoMode ? demoScannedDevices : realScannedDevices);
-      setScannedDevices([]);
-      setHasScanned(true);
-      setScanProgress(0);
+    if (overrides?.startAddress !== undefined) setScanStartAddr(overrides.startAddress);
+    if (overrides?.endAddress !== undefined) setScanEndAddr(overrides.endAddress);
+    if (overrides?.timeout !== undefined) setScanTimeout(overrides.timeout);
 
-      if (demoMode) {
-        setDemoScannedDevices([]);
-        setScannedCount(0);
+    if (overrides?.force) {
+      try {
+        const dashStatus = await dashboardAPI.status();
+        if (dashStatus.running) await dashboardAPI.stop();
+      } catch { /* ignore */ }
+    }
 
-        try {
-          const startAddr = scanStartAddr === "" ? 1 : scanStartAddr;
-          const endAddr = scanEndAddr === "" ? 10 : scanEndAddr;
-          const devicesInRange = buildRandomDemoScan(startAddr, endAddr);
-          const totalAddresses = Math.max(1, endAddr - startAddr + 1);
-          const delay = 120;
+    return new Promise<ModbusDevice[]>((resolveScan) => {
+      const execute = async () => {
+        if (!demoMode && !isConnectionReady) {
+          setScanError("Connection not configured");
+          resolveScan([]);
+          return;
+        }
+        if (isScanningRef.current) {
+          resolveScan(demoMode ? demoScannedDevices : realScannedDevices);
+          return;
+        }
 
-          for (
-            let address = Math.min(startAddr, endAddr);
-            address <= Math.max(startAddr, endAddr);
-            address += 1
-          ) {
-            if (!isScanningRef.current) return;
-            await new Promise((resolve) => setTimeout(resolve, delay));
-            if (!isScanningRef.current) return;
+        setIsScanning(true);
+        isScanningRef.current = true;
+        setScanError(null);
+        setPreviousScannedDevices(demoMode ? demoScannedDevices : realScannedDevices);
+        setScannedDevices([]);
+        setHasScanned(true);
+        setScanProgress(0);
 
-            const foundDevice = devicesInRange.find(
-              (device) => device.address === address,
-            );
-            if (foundDevice) {
-              setDemoScannedDevices((prev) => [...prev, foundDevice]);
+        if (demoMode) {
+          setDemoScannedDevices([]);
+          setScannedCount(0);
+
+          try {
+            const devicesInRange = buildRandomDemoScan(targetStart, targetEnd);
+            const totalAddresses = Math.max(1, targetEnd - targetStart + 1);
+            const delay = 120;
+
+            for (
+              let address = Math.min(targetStart, targetEnd);
+              address <= Math.max(targetStart, targetEnd);
+              address += 1
+            ) {
+              if (!isScanningRef.current) {
+                resolveScan([]);
+                return;
+              }
+              await new Promise((resolve) => setTimeout(resolve, delay));
+              if (!isScanningRef.current) {
+                resolveScan([]);
+                return;
+              }
+
+              const foundDevice = devicesInRange.find(
+                (device) => device.address === address,
+              );
+              if (foundDevice) {
+                setDemoScannedDevices((prev) => [...prev, foundDevice]);
+              }
+
+              const scanned = address - targetStart + 1;
+              setScannedCount(scanned);
+              setScanProgress(Math.round((scanned / totalAddresses) * 100));
             }
 
-            const scanned = address - startAddr + 1;
-            setScannedCount(scanned);
-            setScanProgress(Math.round((scanned / totalAddresses) * 100));
+            setDemoScannedDevices(devicesInRange);
+            if (devicesInRange.length > 0) {
+              setSelectedSlaveId(devicesInRange[0].address);
+            }
+            setScannedCount(totalAddresses);
+            setScanProgress(100);
+            setScanHistory((prev) => [
+              {
+                id: Date.now(),
+                timestamp: new Date(),
+                startAddr: targetStart,
+                endAddr: targetEnd,
+                devices: devicesInRange,
+                scannedCount: totalAddresses,
+              },
+              ...prev,
+            ]);
+            resolveScan(devicesInRange);
+          } finally {
+            setIsScanning(false);
+            isScanningRef.current = false;
+            setActiveProcess("none");
           }
+          return;
+        }
 
-          setDemoScannedDevices(devicesInRange);
-          if (devicesInRange.length > 0) {
-            setSelectedSlaveId(devicesInRange[0].address);
+        // Setup progress listener
+        modbusAPI.onScanProgress((progress) => {
+          setScanProgress(progress);
+        });
+
+        // Setup real-time found device listener
+        modbusAPI.onScanFound((device) => {
+          setScannedDevices((prev) => [...prev, device]);
+        });
+
+        try {
+          const data = await modbusAPI.scan({
+            type: connection.type,
+            port: connection.port,
+            baudRate: connection.baudRate,
+            parity: connection.parity,
+            stopBits: connection.stopBits,
+            dataBits: connection.dataBits,
+            tcpIp: connection.tcpIp,
+            tcpPort: connection.tcpPort,
+            startAddress: targetStart,
+            endAddress: targetEnd,
+            timeout: targetTimeout,
+          });
+
+          if (data.success && data.devices) {
+            setScannedDevices(data.devices);
+            if (data.devices.length > 0) {
+              setSelectedSlaveId(data.devices[0].address);
+            }
+            setScannedCount(data.scannedCount || 0);
+            setScanHistory((prev) => [
+              {
+                id: Date.now(),
+                timestamp: new Date(),
+                startAddr: targetStart,
+                endAddr: targetEnd,
+                devices: data.devices || [],
+                scannedCount: data.scannedCount || 0,
+              },
+              ...prev,
+            ]);
+            resolveScan(data.devices);
+          } else {
+            setScanError(data.error || "Scan failed");
+            resolveScan([]);
           }
-          setScannedCount(totalAddresses);
-          setScanProgress(100);
-          setScanHistory((prev) => [
-            {
-              id: Date.now(),
-              timestamp: new Date(),
-              startAddr,
-              endAddr,
-              devices: devicesInRange,
-              scannedCount: totalAddresses,
-            },
-            ...prev,
-          ]);
+        } catch (err: unknown) {
+          setScanError((err as Error).message || "Connection failed");
+          resolveScan([]);
         } finally {
+          modbusAPI.removeScanProgress();
+          modbusAPI.removeScanFound();
           setIsScanning(false);
           isScanningRef.current = false;
           setActiveProcess("none");
         }
-        return;
-      }
+      };
 
-      // Setup progress listener
-      modbusAPI.onScanProgress((progress) => {
-        setScanProgress(progress);
-      });
-
-      // Setup real-time found device listener
-      modbusAPI.onScanFound((device) => {
-        setScannedDevices((prev) => [...prev, device]);
-      });
-
-      try {
-        const data = await modbusAPI.scan({
-          type: connection.type,
-          port: connection.port,
-          baudRate: connection.baudRate,
-          parity: connection.parity,
-          stopBits: connection.stopBits,
-          dataBits: connection.dataBits,
-          tcpIp: connection.tcpIp,
-          tcpPort: connection.tcpPort,
-          startAddress: scanStartAddr === "" ? 1 : scanStartAddr,
-          endAddress: scanEndAddr === "" ? 10 : scanEndAddr,
-          timeout: scanTimeout === "" ? 500 : scanTimeout,
-        });
-
-        if (data.success && data.devices) {
-          // Final reconciliation: use the complete list from backend
-          setScannedDevices(data.devices);
-          if (data.devices.length > 0) {
-            setSelectedSlaveId(data.devices[0].address);
-          }
-          setScannedCount(data.scannedCount || 0);
-          // Push to scan history
-          setScanHistory((prev) => [
-            {
-              id: Date.now(),
-              timestamp: new Date(),
-              startAddr: scanStartAddr === "" ? 1 : scanStartAddr,
-              endAddr: scanEndAddr === "" ? 10 : scanEndAddr,
-              devices: data.devices || [],
-              scannedCount: data.scannedCount || 0,
-            },
-            ...prev,
-          ]);
-        } else {
-          setScanError(data.error || "Scan failed");
-        }
-      } catch (err: unknown) {
-        setScanError((err as Error).message || "Connection failed");
-      } finally {
-        modbusAPI.removeScanProgress();
-        modbusAPI.removeScanFound();
-        setIsScanning(false);
-        isScanningRef.current = false;
-        setActiveProcess("none");
+      if (overrides?.force) {
+        execute();
+      } else {
+        requestStartProcess("scan", execute);
       }
     });
   }, [

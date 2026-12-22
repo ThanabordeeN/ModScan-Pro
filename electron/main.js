@@ -12,10 +12,12 @@ const { registerLoggerHandlers } = require('./ipc/logger');
 const { registerProjectHandlers } = require('./ipc/project');
 const { registerUpdateHandlers } = require('./ipc/update');
 const { registerDiagnosticHandlers } = require('./ipc/diagnostic');
+const { createAutomationManager } = require('./ipc/automation');
 const logger = require('./logger');
 
 // Multi-window manager: windowId -> BrowserWindow
 const windowManager = new Map();
+const automationManager = createAutomationManager({ windowManager, logger });
 let server;
 const PORT = Number(process.env.MODSCAN_PORT) || 3456; // Use configurable or default local port
 
@@ -54,6 +56,11 @@ function createStaticServer() {
 
   server = http.createServer(async (req, res) => {
     let filePath = req.url;
+
+    // --- AUTOMATION & SSE API HANDLERS ---
+    if (await automationManager.handleHttpRequest(req, res)) {
+      return;
+    }
 
     // --- API HANDLERS for Remote Access ---
     if (filePath.startsWith('/api/tunnel')) {
@@ -341,6 +348,7 @@ function registerIpcHandlers() {
     registerProjectHandlers(ipcMain);
     registerUpdateHandlers(ipcMain);
     registerDiagnosticHandlers(ipcMain);
+    automationManager.registerIpc(ipcMain);
   } catch (error) {
     logger.error('Failed to register some IPC handlers:', error);
   }
@@ -370,6 +378,7 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
+    automationManager.dispose();
     if (server) {
       server.close();
     }

@@ -117,12 +117,18 @@ export default function ProjectsPage() {
   const [newAliasName, setNewAliasName] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [customerName, setCustomerName] = useState("");
-  const [engineerName, setEngineerName] = useState("");
+  const [customerName, setCustomerName] = useState(() =>
+    typeof window !== "undefined" ? getWindowItem("modscan_report_customer") || "" : "",
+  );
+  const [engineerName, setEngineerName] = useState(() =>
+    typeof window !== "undefined" ? getWindowItem("modscan_report_engineer") || "" : "",
+  );
   const [companyName, setCompanyName] = useState(() =>
     typeof window !== "undefined" ? getWindowItem("modscan_report_company") || "" : "",
   );
-  const [documentNumber, setDocumentNumber] = useState("");
+  const [documentNumber, setDocumentNumber] = useState(() =>
+    typeof window !== "undefined" ? getWindowItem("modscan_report_doc") || "" : "",
+  );
   const [companyLogoDataUrl, setCompanyLogoDataUrl] = useState(() =>
     typeof window !== "undefined" ? getWindowItem("modscan_report_logo") || "" : "",
   );
@@ -139,6 +145,19 @@ export default function ProjectsPage() {
       setProjectNotes(currentProject.notes || "");
     }
   }, [currentProject]);
+
+  useEffect(() => {
+    const onProjectsSync = () => {
+      const savedProj = getWindowItem("modscan_report_project");
+      if (savedProj) setProjectName(savedProj);
+      setCompanyName(getWindowItem("modscan_report_company") || "");
+      setDocumentNumber(getWindowItem("modscan_report_doc") || "");
+      setCustomerName(getWindowItem("modscan_report_customer") || "");
+      setEngineerName(getWindowItem("modscan_report_engineer") || "");
+    };
+    window.addEventListener("modscan:projects-sync", onProjectsSync);
+    return () => window.removeEventListener("modscan:projects-sync", onProjectsSync);
+  }, []);
 
   useEffect(() => {
     refreshRecentProjects();
@@ -996,7 +1015,10 @@ export default function ProjectsPage() {
               <input
                 type="text"
                 value={documentNumber}
-                onChange={(e) => setDocumentNumber(e.target.value)}
+                onChange={(e) => {
+                  setDocumentNumber(e.target.value);
+                  setWindowItem("modscan_report_doc", e.target.value);
+                }}
                 placeholder="e.g. COMM-2026-001"
                 className="instrument-input w-full"
               />
@@ -1006,7 +1028,10 @@ export default function ProjectsPage() {
               <input
                 type="text"
                 value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
+                onChange={(e) => {
+                  setCustomerName(e.target.value);
+                  setWindowItem("modscan_report_customer", e.target.value);
+                }}
                 placeholder="e.g. ABC Manufacturing"
                 className="instrument-input w-full"
               />
@@ -1016,7 +1041,10 @@ export default function ProjectsPage() {
               <input
                 type="text"
                 value={engineerName}
-                onChange={(e) => setEngineerName(e.target.value)}
+                onChange={(e) => {
+                  setEngineerName(e.target.value);
+                  setWindowItem("modscan_report_engineer", e.target.value);
+                }}
                 placeholder="e.g. Thanabordee N."
                 className="instrument-input w-full"
               />

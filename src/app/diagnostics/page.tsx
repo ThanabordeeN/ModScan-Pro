@@ -245,6 +245,15 @@ export default function DiagnosticsPage() {
     setWindowItem("modscan_diag_snapshots", JSON.stringify(next));
   }
 
+  useEffect(() => {
+    const onSnapSync = (ev: Event) => {
+      const next = (ev as CustomEvent<DiagnosticSnapshot[]>).detail;
+      if (Array.isArray(next)) setSnapshots(next);
+    };
+    window.addEventListener("modscan:snapshots-sync", onSnapSync);
+    return () => window.removeEventListener("modscan:snapshots-sync", onSnapSync);
+  }, []);
+
   function handleCaptureSnapshot() {
     const snap = captureDiagnosticSnapshot({
       label: snapshotLabel || `Snapshot #${snapshots.length + 1}`,

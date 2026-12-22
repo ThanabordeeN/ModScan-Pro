@@ -99,6 +99,34 @@ export default function WritePage() {
     setSuccess(null);
   }, [functionCode]);
 
+  // Reflect automated writes in real time on the Write UI
+  useEffect(() => {
+    const onWriteSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<{
+        functionCode?: 5 | 6 | 15 | 16;
+        address?: number;
+        value?: number;
+        coilValue?: boolean;
+        success?: boolean;
+        error?: string;
+      }>).detail;
+      if (!detail) return;
+      if (detail.functionCode) setFunctionCode(detail.functionCode);
+      if (typeof detail.address === "number") setAddress(detail.address);
+      if (typeof detail.value === "number") setSingleRegisterValue(detail.value);
+      if (typeof detail.coilValue === "boolean") setSingleCoilValue(detail.coilValue);
+      if (detail.success) {
+        setError(null);
+        setSuccess(t("write_success"));
+      } else {
+        setSuccess(null);
+        setError(detail.error || t("write_failed"));
+      }
+    };
+    window.addEventListener("modscan:write-sync", onWriteSync);
+    return () => window.removeEventListener("modscan:write-sync", onWriteSync);
+  }, [t]);
+
   const handleWrite = async () => {
     if (!isConnectionReady) {
       setError(t("write_err_port"));

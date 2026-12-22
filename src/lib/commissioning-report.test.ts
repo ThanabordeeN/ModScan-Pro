@@ -29,7 +29,7 @@ describe("commissioning-report", () => {
       { slaveId: 3, alias: "Offline Chiller" },
     ],
     readRanges: [
-      { id: "r1", slaveAddress: 1, functionCode: 3, registerAddress: 0, quantity: 4 },
+      { id: "r1", slaveAddress: 1, functionCode: 3 as const, registerAddress: 0, quantity: 4 },
     ],
     readData: [{ rangeId: "r1", data: [2305, 0, 500, 0] }],
     registerAliases: {

@@ -305,5 +305,96 @@ describe('ModbusQueue', () => {
 
       expect(mockConnectTCP).not.toHaveBeenCalled();
     });
+
+    test('reuses Keep-Alive connection across consecutive poll cycles', async () => {
+      mockReadHoldingRegisters.mockResolvedValue({
+        data: [2305, 500],
+        request: new Uint8Array([0x01, 0x03, 0x00, 0x00, 0x00, 0x02, 0xc4, 0x0b]),
+        responses: [new Uint8Array([0x01, 0x03, 0x04, 0x09, 0x01, 0x01, 0xf4])],
+      });
+
+      queue.cards = [
+        { cardId: 'c1', slaveAddress: 1, functionCode: 3, registerAddress: 0, quantity: 2 },
+      ];
+      queue.connectionConfig = { type: 'tcp', tcpIp: '127.0.0.1', tcpPort: 502 };
+      queue.running = true;
+      queue.cardResults = { c1: { success: false, data: null, error: null, lastUpdated: null } };
+
+      await queue._pollAll();
+      await queue._pollAll();
+
+      expect(mockConnectTCP).toHaveBeenCalledTimes(1);
+      expect(queue.getStatus().stats.keepAliveReuses).toBe(1);
+      expect(queue.getStatus().stats.totalRequests).toBe(2);
+      expect(queue.getStatus().recentFrames[0].txHex).toBe('01 03 00 00 00 02 C4 0B');
+      expect(queue.getStatus().recentFrames[0].rxHex).toBe('01 03 04 09 01 01 F4');
+    });
+
+    test('coalesces contiguous cards into a single bus read and falls back cleanly on Exception 02', async () => {
+      const { coalescePollGroups } = require('../../electron/ipc/dashboard-poller');
+      const grouped = coalescePollGroups([
+        { cardId: 'a', slaveAddress: 1, functionCode: 3, registerAddress: 0, quantity: 2 },
+        { cardId: 'b', slaveAddress: 1, functionCode: 3, registerAddress: 2, quantity: 2 },
+      ]);
+      expect(grouped).toHaveLength(1);
+      expect(grouped[0]).toMatchObject({ start: 0, end: 4 });
+
+      mockReadHoldingRegisters.mockResolvedValueOnce({ data: [10, 20, 30, 40] });
+      queue.cards = [
+        { cardId: 'a', slaveAddress: 1, functionCode: 3, registerAddress: 0, quantity: 2 },
+        { cardId: 'b', slaveAddress: 1, functionCode: 3, registerAddress: 2, quantity: 2 },
+      ];
+      queue.connectionConfig = { type: 'tcp', tcpIp: '127.0.0.1', tcpPort: 502 };
+      queue.running = true;
+      queue.cardResults = {
+        a: { success: false, data: null, error: null, lastUpdated: null },
+        b: { success: false, data: null, error: null, lastUpdated: null },
+      };
+
+      await queue._pollAll();
+      expect(mockReadHoldingRegisters).toHaveBeenCalledTimes(1);
+      expect(mockReadHoldingRegisters).toHaveBeenCalledWith(0, 4);
+      expect(queue.cardResults['a'].data).toEqual([10, 20]);
+      expect(queue.cardResults['b'].data).toEqual([30, 40]);
+      expect(queue.getStatus().stats.coalescedSaves).toBe(1);
+
+      // Simulate strict PLC returning Exception 02 on combined read -> per-card fallback
+      const exc2 = new Error('Modbus exception 2') as Error & { modbusCode?: number };
+      exc2.modbusCode = 2;
+      mockReadHoldingRegisters
+        .mockRejectedValueOnce(exc2)
+        .mockResolvedValueOnce({ data: [11, 22] })
+        .mockResolvedValueOnce({ data: [33, 44] });
+
+      await queue._pollAll();
+      expect(queue.cardResults['a'].data).toEqual([11, 22]);
+      expect(queue.cardResults['b'].data).toEqual([33, 44]);
+    });
+
+    test('closes and reconnects on transport error but keeps socket on Modbus exception', async () => {
+      const exc2 = new Error('Modbus exception 2') as Error & { modbusCode?: number };
+      exc2.modbusCode = 2;
+      mockReadHoldingRegisters.mockRejectedValueOnce(exc2);
+
+      queue.cards = [{ cardId: 'c1', slaveAddress: 1, functionCode: 3, registerAddress: 0, quantity: 1 }];
+      queue.connectionConfig = { type: 'tcp', tcpIp: '127.0.0.1', tcpPort: 502 };
+      queue.running = true;
+      queue.cardResults = { c1: { success: false, data: null, error: null, lastUpdated: null } };
+
+      await queue._pollAll();
+      expect(queue.getStatus().stats.reconnectCount).toBe(0);
+
+      // Next cycle fails with transport ECONNRESET -> triggers close + reconnect counter
+      mockReadHoldingRegisters.mockRejectedValueOnce(new Error('ECONNRESET'));
+      await queue._pollAll();
+      expect(queue.getStatus().stats.reconnectCount).toBe(1);
+      expect(mockConnectTCP).toHaveBeenCalledTimes(1);
+
+      // Third cycle re-establishes connection cleanly
+      mockReadHoldingRegisters.mockResolvedValueOnce({ data: [77] });
+      await queue._pollAll();
+      expect(mockConnectTCP).toHaveBeenCalledTimes(2);
+      expect(queue.cardResults['c1'].data).toEqual([77]);
+    });
   });
 });

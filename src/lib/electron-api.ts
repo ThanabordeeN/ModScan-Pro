@@ -4,6 +4,7 @@ import type {
   ActionLog,
   FeedbackPayload,
   AppInfo,
+  ModbusFrameLog,
 } from "@/types/diagnostic";
 import type {
   SerialPortInfo,
@@ -187,9 +188,11 @@ interface ElectronWindow extends Window {
     diagnostic: {
       getErrors: (limit?: number) => Promise<{ success: boolean; errors: OperationalErrorLog[] }>;
       getActions: (limit?: number) => Promise<{ success: boolean; actions: ActionLog[] }>;
+      getFrames: (limit?: number) => Promise<{ success: boolean; frames: ModbusFrameLog[] }>;
       getInfo: () => Promise<{ success: boolean; info: AppInfo }>;
       clearErrors: () => Promise<{ success: boolean }>;
       clearActions: () => Promise<{ success: boolean }>;
+      clearFrames: () => Promise<{ success: boolean }>;
       exportBundle: (options?: { feedback?: string }) => Promise<{ success: boolean; filePath?: string; cancelled?: boolean; error?: string }>;
       submitFeedback: (feedback: FeedbackPayload) => Promise<{ success: boolean; filePath?: string; cancelled?: boolean; error?: string }>;
     };
@@ -705,6 +708,18 @@ export const diagnosticAPI = {
     const api = getElectronAPI();
     if (api?.diagnostic) return api.diagnostic.getActions(limit);
     return { success: true, actions: [] };
+  },
+
+  async getFrames(limit?: number): Promise<{ success: boolean; frames: ModbusFrameLog[] }> {
+    const api = getElectronAPI();
+    if (api?.diagnostic) return api.diagnostic.getFrames(limit);
+    return { success: true, frames: [] };
+  },
+
+  async clearFrames(): Promise<{ success: boolean }> {
+    const api = getElectronAPI();
+    if (api?.diagnostic) return api.diagnostic.clearFrames();
+    return { success: true };
   },
 
   async getInfo(): Promise<{ success: boolean; info: AppInfo }> {

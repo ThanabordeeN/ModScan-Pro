@@ -11,9 +11,11 @@ try {
 
 const MAX_ERROR_LOGS = 500;
 const MAX_ACTION_LOGS = 200;
+const MAX_FRAME_LOGS = 150;
 
 const errorLogs = [];
 const actionLogs = [];
+const frameLogs = [];
 
 let idCounter = 0;
 function generateId() {
@@ -50,6 +52,25 @@ const diagnosticService = {
 
   getActions(limit = 100) {
     return actionLogs.slice(0, limit);
+  },
+
+  logFrame(frame) {
+    const entry = {
+      id: generateId(),
+      timestamp: new Date().toISOString(),
+      ...frame,
+    };
+    frameLogs.unshift(entry);
+    if (frameLogs.length > MAX_FRAME_LOGS) frameLogs.length = MAX_FRAME_LOGS;
+    return entry;
+  },
+
+  getFrames(limit = 100) {
+    return frameLogs.slice(0, limit);
+  },
+
+  clearFrames() {
+    frameLogs.length = 0;
   },
 
   getAppInfo() {
@@ -94,6 +115,15 @@ function registerDiagnosticHandlers(ipcMain) {
     return { success: true };
   });
 
+  ipcMain.handle('diagnostic:get-frames', async (_event, limit) => {
+    return { success: true, frames: diagnosticService.getFrames(limit) };
+  });
+
+  ipcMain.handle('diagnostic:clear-frames', async () => {
+    diagnosticService.clearFrames();
+    return { success: true };
+  });
+
   ipcMain.handle('diagnostic:export-bundle', async (_event, options = {}) => {
     try {
       const date = new Date().toISOString().slice(0, 10);
@@ -121,6 +151,7 @@ function registerDiagnosticHandlers(ipcMain) {
         appInfo,
         recentErrors: diagnosticService.getErrors(100),
         actionLog: diagnosticService.getActions(100),
+        recentFrames: diagnosticService.getFrames(100),
         appLog,
         userFeedback: options.feedback || null,
       };

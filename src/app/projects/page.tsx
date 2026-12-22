@@ -1042,6 +1042,11 @@ export default function ProjectsPage() {
               <div className="text-xs font-medium text-app-text mb-2">
                 {selectedProfile.manualReference} · Default: {selectedProfile.defaultBaudRate} bps / {selectedProfile.defaultParity}
               </div>
+              {selectedProfile.firmwareNote && (
+                <div className="mb-2.5 px-2.5 py-1.5 rounded-[6px] border border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-700 dark:text-amber-300">
+                  Firmware / Variant Note: {selectedProfile.firmwareNote}
+                </div>
+              )}
               <div className="flex flex-wrap gap-1.5">
                 {selectedProfile.registers.map((r) => (
                   <span

@@ -85,3 +85,20 @@ export interface AppInfo {
   nodeVersion: string;
   platform: string;
 }
+
+export interface ModbusFrameLog {
+  id: string;
+  timestamp: string;
+  slaveId: number;
+  functionCode: number;
+  address: number;
+  quantity: number;
+  latencyMs: number;
+  ok: boolean;
+  txHex: string;
+  rxHex: string;
+  error: string | null;
+  isException: boolean;
+  exceptionCode: number | null;
+  diagnosisHint: string;
+}

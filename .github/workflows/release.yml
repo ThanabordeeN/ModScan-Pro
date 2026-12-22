@@ -84,6 +84,17 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
+      - name: Generate SHA256SUMS.txt
+        run: |
+          mkdir -p /tmp/release-checksums
+          gh release download "${GITHUB_REF_NAME}" --repo "${{ github.repository }}" --dir /tmp/release-checksums || true
+          (cd /tmp/release-checksums && rm -f SHA256SUMS.txt && if ls -1 * >/dev/null 2>&1; then sha256sum * > SHA256SUMS.txt; fi)
+          if [ -s /tmp/release-checksums/SHA256SUMS.txt ]; then
+            gh release upload "${GITHUB_REF_NAME}" /tmp/release-checksums/SHA256SUMS.txt --repo "${{ github.repository }}" --clobber
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Publish GitHub Release
         run: gh release edit "${GITHUB_REF_NAME}" --repo "${{ github.repository }}" --draft=false --latest
         env:

@@ -88,4 +88,73 @@ function extractExceptionInfo(error, _originalFunctionCode) {
   return { isException: false };
 }
 
-module.exports = { connectClient, getErrorMessage, extractExceptionInfo };
+function bufferToHex(buf) {
+  if (!buf) return '';
+  if (typeof buf === 'string') return buf;
+  const arr = buf instanceof Uint8Array ? buf : Array.isArray(buf) ? buf : null;
+  if (!arr) return '';
+  return Array.from(arr, (b) => Number(b).toString(16).padStart(2, '0').toUpperCase()).join(' ');
+}
+
+function concatUint8Arrays(chunks) {
+  if (!Array.isArray(chunks) || chunks.length === 0) return new Uint8Array(0);
+  let total = 0;
+  for (const c of chunks) total += c?.length || 0;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    if (c && c.length) {
+      out.set(c, offset);
+      offset += c.length;
+    }
+  }
+  return out;
+}
+
+function isTransportError(error) {
+  if (!error) return false;
+  if (typeof error.modbusCode === 'number') return false;
+  const msg = String(error.message || '').toLowerCase();
+  if (/modbus exception \d+/i.test(msg)) return false;
+  return (
+    msg.includes('port not open') ||
+    msg.includes('econnrefused') ||
+    msg.includes('econnreset') ||
+    msg.includes('epipe') ||
+    msg.includes('ehostunreach') ||
+    msg.includes('etimedout') ||
+    msg.includes('closed') ||
+    msg.includes('disconnected')
+  );
+}
+
+function diagnoseFrameFailure({ ok, error, txHex, rxHex, isException, exceptionCode }) {
+  if (ok) return 'Healthy transaction';
+  if (isException) {
+    if (exceptionCode === 1) return 'Device replied Exception 01 (Illegal Function) — bus wiring OK; check FC03 vs FC04';
+    if (exceptionCode === 2) return 'Device replied Exception 02 (Illegal Data Address) — bus wiring OK; check 0-based vs 40001 offset or read quantity';
+    if (exceptionCode === 3) return 'Device replied Exception 03 (Illegal Data Value) — write value or register count rejected';
+    return `Device replied Modbus Exception ${exceptionCode} — communication OK, verify request parameters`;
+  }
+  const msg = String(error || '').toLowerCase();
+  if (msg.includes('crc')) {
+    return 'CRC mismatch with RX noise — check 120Ω termination, RS-485 A/B shield, or baud/parity';
+  }
+  if (!rxHex || rxHex.length === 0) {
+    if (txHex) {
+      return 'TX sent with 0 RX bytes — check RS-485 A/B polarity, Slave ID, Baud/Parity, or device power';
+    }
+    return 'Timeout before frame transmission — check port availability or TCP IP/port';
+  }
+  return 'Partial RX bytes received before timeout — check inter-frame turnaround delay or noisy RS-485 bus';
+}
+
+module.exports = {
+  connectClient,
+  getErrorMessage,
+  extractExceptionInfo,
+  bufferToHex,
+  concatUint8Arrays,
+  isTransportError,
+  diagnoseFrameFailure,
+};

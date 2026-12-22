@@ -14,6 +14,7 @@ import {
   ExternalLink,
   GitCompare,
   Camera,
+  Activity,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useModbus } from "@/context/ModbusContext";
@@ -31,7 +32,9 @@ import type {
   ActionLog,
   FeedbackCategory,
   AppInfo,
+  ModbusFrameLog,
 } from "@/types/diagnostic";
+import type { ModbusQueueStats } from "@/types/electron-api";
 
 const SEVERITY_COLOR: Record<string, string> = {
   info: "text-blue-500",
@@ -46,7 +49,7 @@ const RISK_COLOR: Record<string, string> = {
   high: "text-red-500",
 };
 
-type Tab = "errors" | "actions" | "snapshots" | "feedback" | "info";
+type Tab = "errors" | "actions" | "frames" | "snapshots" | "feedback" | "info";
 
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -159,6 +162,18 @@ export default function DiagnosticsPage() {
   const [tab, setTab] = useState<Tab>("errors");
   const [errors, setErrors] = useState<OperationalErrorLog[]>([]);
   const [actions, setActions] = useState<ActionLog[]>([]);
+  const [frames, setFrames] = useState<ModbusFrameLog[]>([]);
+  const [commStats, setCommStats] = useState<ModbusQueueStats | null>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = getWindowItem("modscan_comm_stats");
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -188,14 +203,20 @@ export default function DiagnosticsPage() {
 
   async function load() {
     setLoading(true);
-    const [errRes, actRes, infoRes] = await Promise.all([
+    const [errRes, actRes, frameRes, infoRes] = await Promise.all([
       diagnosticAPI.getErrors(200),
       diagnosticAPI.getActions(200),
+      diagnosticAPI.getFrames(100),
       diagnosticAPI.getInfo(),
     ]);
     if (errRes.success) setErrors(errRes.errors);
     if (actRes.success) setActions(actRes.actions);
+    if (frameRes.success) setFrames(frameRes.frames);
     if (infoRes.success) setAppInfo(infoRes.info);
+    try {
+      const rawStats = getWindowItem("modscan_comm_stats");
+      if (rawStats) setCommStats(JSON.parse(rawStats));
+    } catch { /* ignore */ }
     setLoading(false);
   }
 
@@ -204,11 +225,13 @@ export default function DiagnosticsPage() {
     Promise.all([
       diagnosticAPI.getErrors(200),
       diagnosticAPI.getActions(200),
+      diagnosticAPI.getFrames(100),
       diagnosticAPI.getInfo(),
-    ]).then(([errRes, actRes, infoRes]) => {
+    ]).then(([errRes, actRes, frameRes, infoRes]) => {
       if (!active) return;
       if (errRes.success) setErrors(errRes.errors);
       if (actRes.success) setActions(actRes.actions);
+      if (frameRes.success) setFrames(frameRes.frames);
       if (infoRes.success) setAppInfo(infoRes.info);
       setLoading(false);
     });
@@ -325,6 +348,7 @@ export default function DiagnosticsPage() {
   const tabs: { id: Tab; label: string; icon: React.ElementType; count?: number }[] = [
     { id: "errors", label: t("diag_tab_errors"), icon: AlertTriangle, count: errors.length },
     { id: "actions", label: t("diag_tab_actions"), icon: ClipboardList, count: actions.length },
+    { id: "frames", label: "TX/RX Frames", icon: Activity, count: frames.length },
     { id: "snapshots", label: "Snapshots", icon: GitCompare, count: snapshots.length },
     { id: "feedback", label: t("diag_tab_feedback"), icon: MessageSquare },
     { id: "info", label: t("diag_tab_info"), icon: Info },
@@ -479,6 +503,100 @@ export default function DiagnosticsPage() {
               {actions.map((a) => (
                 <ActionRow key={a.id} entry={a} t={t} />
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TX/RX Wire Frame Inspector & Poller Health */}
+      {tab === "frames" && (
+        <div className="space-y-4">
+          {commStats && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
+              <div className="p-3 border border-app-border rounded-instrument-sm bg-app-surface">
+                <div className="text-xs text-app-muted">Total Requests</div>
+                <div className="font-mono font-bold text-app-text">{commStats.totalRequests}</div>
+              </div>
+              <div className="p-3 border border-app-border rounded-instrument-sm bg-app-surface">
+                <div className="text-xs text-app-muted">Timeout Rate</div>
+                <div className="font-mono font-bold text-app-text">
+                  {commStats.totalRequests > 0
+                    ? `${((commStats.timeoutCount / commStats.totalRequests) * 100).toFixed(2)}%`
+                    : "0%"}
+                </div>
+              </div>
+              <div className="p-3 border border-app-border rounded-instrument-sm bg-app-surface">
+                <div className="text-xs text-app-muted">Keep-Alive Reuses</div>
+                <div className="font-mono font-bold text-instrument-ok">{commStats.keepAliveReuses ?? 0}</div>
+              </div>
+              <div className="p-3 border border-app-border rounded-instrument-sm bg-app-surface">
+                <div className="text-xs text-app-muted">Block Reads Saved</div>
+                <div className="font-mono font-bold text-instrument-accent">{commStats.coalescedSaves ?? 0}</div>
+              </div>
+              <div className="p-3 border border-app-border rounded-instrument-sm bg-app-surface">
+                <div className="text-xs text-app-muted">Reconnects</div>
+                <div className="font-mono font-bold text-app-text">{commStats.reconnectCount ?? 0}</div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between">
+            <p className="text-sm text-app-muted">
+              {frames.length === 0
+                ? "No Modbus TX/RX frames captured yet. Start polling on Read & Poll in Electron mode to inspect live wire bytes."
+                : `Showing ${frames.length} most recent TX/RX frames with wire diagnosis hints.`}
+            </p>
+            {frames.length > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await diagnosticAPI.clearFrames();
+                  setFrames([]);
+                }}
+                className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-600 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {t("diag_clear")}
+              </button>
+            )}
+          </div>
+
+          {frames.length > 0 && (
+            <div className="border border-app-border rounded-instrument-sm overflow-x-auto bg-app-surface">
+              <table className="w-full text-left text-xs font-mono">
+                <thead className="bg-[var(--surface-2)] border-b border-app-border text-app-muted">
+                  <tr>
+                    <th className="px-3 py-2">Time</th>
+                    <th className="px-3 py-2">ID / FC / Addr</th>
+                    <th className="px-3 py-2">TX Hex</th>
+                    <th className="px-3 py-2">RX Hex</th>
+                    <th className="px-3 py-2">RTT</th>
+                    <th className="px-3 py-2 font-sans">Diagnosis</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-app-border">
+                  {frames.map((f) => (
+                    <tr key={f.id} className={f.ok ? "" : "bg-red-50/40 dark:bg-red-900/10"}>
+                      <td className="px-3 py-2 text-app-muted whitespace-nowrap">
+                        {new Date(f.timestamp).toLocaleTimeString()}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap text-app-text">
+                        ID {f.slaveId} · FC0{f.functionCode} @{f.address}×{f.quantity}
+                      </td>
+                      <td className="px-3 py-2 text-emerald-600 dark:text-emerald-400 break-all">
+                        {f.txHex || "—"}
+                      </td>
+                      <td className="px-3 py-2 text-cyan-600 dark:text-cyan-400 break-all">
+                        {f.rxHex || "(none)"}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">{f.latencyMs}ms</td>
+                      <td className="px-3 py-2 font-sans text-app-muted">
+                        {f.diagnosisHint}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

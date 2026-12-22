@@ -78,9 +78,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   diagnostic: {
     getErrors: (limit) => ipcRenderer.invoke('diagnostic:get-errors', limit),
     getActions: (limit) => ipcRenderer.invoke('diagnostic:get-actions', limit),
+    getFrames: (limit) => ipcRenderer.invoke('diagnostic:get-frames', limit),
     getInfo: () => ipcRenderer.invoke('diagnostic:get-info'),
     clearErrors: () => ipcRenderer.invoke('diagnostic:clear-errors'),
     clearActions: () => ipcRenderer.invoke('diagnostic:clear-actions'),
+    clearFrames: () => ipcRenderer.invoke('diagnostic:clear-frames'),
     exportBundle: (options) => ipcRenderer.invoke('diagnostic:export-bundle', options),
     submitFeedback: (feedback) => ipcRenderer.invoke('diagnostic:submit-feedback', feedback),
   },

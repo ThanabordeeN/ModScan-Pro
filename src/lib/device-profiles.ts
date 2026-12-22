@@ -33,6 +33,7 @@ export interface DeviceProfile {
   defaultBaudRate: number;
   defaultParity: "none" | "even" | "odd";
   manualReference: string;
+  firmwareNote?: string;
   sourceUrl?: string;
   tags?: string[];
   registers: DeviceProfileRegister[];
@@ -174,6 +175,7 @@ export const DEVICE_PROFILES: DeviceProfile[] = [
     defaultBaudRate: 9600,
     defaultParity: "none",
     manualReference: "CHINT DTSU666-H / DDSU666 Modbus-RTU Reference (FC03 Float32 ABCD)",
+    firmwareNote: "Some OEM inverter-bundled DTSU666 firmware versions scale power/current differently or use 4800 bps. Verify live L1 Voltage on Read & Poll.",
     tags: ["meter", "3-phase", "solar", "thailand"],
     registers: [
       { functionCode: 3, address: 8192, quantity: 2, name: "Phase A Voltage (x0.1V)", dataType: "float32", byteOrder: "ABCD", unit: "V", scale: 0.1 },
@@ -308,6 +310,7 @@ export const DEVICE_PROFILES: DeviceProfile[] = [
     defaultBaudRate: 9600,
     defaultParity: "none",
     manualReference: "Huawei Solar Inverter Modbus Interface Definitions V3.0 (FC03 ABCD)",
+    firmwareNote: "RTU factory baud is 9600 8N1 (TCP SmartDongle defaults to port 502 with unit ID 1). Requires Modbus-TCP enabled in FusionSolar.",
     tags: ["solar", "inverter", "thailand", "rooftop"],
     registers: [
       { functionCode: 3, address: 32016, quantity: 1, name: "PV1 Voltage", dataType: "int16", byteOrder: "ABCD", unit: "V", scale: 0.1 },
@@ -447,6 +450,7 @@ export const DEVICE_PROFILES: DeviceProfile[] = [
     defaultBaudRate: 9600,
     defaultParity: "none",
     manualReference: "XY-MD02 SHT20 Modbus RTU Sensor Protocol (FC04 Addr 0x0001-0x0002)",
+    firmwareNote: "Some XY-MD02 board revisions map Temp/Humidity at 0x0000–0x0001 instead of 0x0001–0x0002, or default to 9600 bps with DIP/reg ID.",
     tags: ["sensor", "temp", "humidity", "hvac", "thailand"],
     registers: [
       { functionCode: 4, address: 1, quantity: 1, name: "Temperature", dataType: "int16", byteOrder: "ABCD", unit: "°C", scale: 0.1 },
@@ -482,6 +486,7 @@ export const DEVICE_PROFILES: DeviceProfile[] = [
     defaultBaudRate: 9600,
     defaultParity: "none",
     manualReference: "Standard OEM 4-in-1 RS485 Soil Probe Map (FC03 Addr 0x0000-0x0003)",
+    firmwareNote: "Check vendor label: many OEM soil probes ship at 4800 bps 8N1 instead of 9600 bps, and may swap EC (0x0002) and pH (0x0003).",
     tags: ["sensor", "soil", "ph", "ec", "thailand"],
     registers: [
       { functionCode: 3, address: 0, quantity: 1, name: "Soil Moisture", dataType: "uint16", byteOrder: "ABCD", unit: "%", scale: 0.1 },

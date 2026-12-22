@@ -110,6 +110,7 @@ export interface DashboardStartConfig {
   connectionConfig: ConnectionConfig;
   interval?: number;
   timeout?: number;
+  turnaroundDelayMs?: number;
 }
 
 export interface DashboardUpdateConfig {
@@ -117,6 +118,7 @@ export interface DashboardUpdateConfig {
   connectionConfig?: ConnectionConfig;
   interval?: number;
   timeout?: number;
+  turnaroundDelayMs?: number;
 }
 
 export interface DashboardCardResult {
@@ -130,11 +132,39 @@ export interface DashboardCardResult {
   isException?: boolean;
 }
 
+export interface ModbusQueueStats {
+  totalRequests: number;
+  successCount: number;
+  timeoutCount: number;
+  exceptionCount: number;
+  errorCount: number;
+  keepAliveReuses: number;
+  reconnectCount: number;
+  coalescedSaves: number;
+  bySlave: Record<
+    string,
+    {
+      slaveId: number;
+      requests: number;
+      successes: number;
+      timeouts: number;
+      exceptions: number;
+      errors: number;
+      minLatencyMs: number | null;
+      maxLatencyMs: number | null;
+      avgLatencyMs: number | null;
+      lastError: string | null;
+    }
+  >;
+}
+
 export interface DashboardStatus {
   running: boolean;
   interval: number;
   cards: DashboardCardConfig[];
   results: Record<string, DashboardCardResult>;
+  stats?: ModbusQueueStats;
+  recentFrames?: import("@/types/diagnostic").ModbusFrameLog[];
 }
 
 export type UpdateStatus =

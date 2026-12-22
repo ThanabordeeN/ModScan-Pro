@@ -361,10 +361,11 @@ app.whenReady().then(async () => {
   registerIpcHandlers();
   createWindow(); // Initial window — no special params
 
-  // Check for updates on startup with a delay to ensure app is ready
+  // Check for updates on startup in packaged builds
   setTimeout(() => {
+    if (!app.isPackaged) return;
     const { autoUpdater } = require('electron-updater');
-    autoUpdater.checkForUpdatesAndNotify().catch(err => {
+    autoUpdater.checkForUpdates().catch(err => {
       logger.error('Initial update check failed:', err);
     });
   }, 5000);

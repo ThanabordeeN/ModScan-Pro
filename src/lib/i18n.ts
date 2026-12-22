@@ -373,15 +373,15 @@ export const i18n = {
     diag_export_error: "ข้อผิดพลาด:",
 
     // Home Page - What's New
-    whats_new_title: "มีอะไรใหม่ใน v1.3.0",
-    whats_new_diag_title: "Point-to-Point Excel (.xlsx) & Branded PDF",
-    whats_new_diag_desc: "ส่งออกไฟล์ Excel 4 แท็บสำหรับส่งมอบงาน ใส่โลโก้บริษัทและเลขที่เอกสาร พร้อมดึงค่าที่สเกลจริงจาก Read & Poll",
-    whats_new_float_title: "โหมด 40001 & เทียบ Byte Order 4 แบบ",
-    whats_new_float_desc: "สลับเลข Address แบบ 0-based กับ 1-based (40001) และดูค่า ABCD/CDAB/BADC/DCBA เทียบพร้อมกันได้ทันที",
-    whats_new_exception_title: "Export & Record CSV บนหน้า Read",
-    whats_new_exception_desc: "ส่งออกค่าปัจจุบันพร้อม Scale/Unit เป็น CSV หรือบันทึก Log ต่อเนื่องทุก Polling cycle ลงดิสก์",
-    whats_new_sponsor_title: "Restraint-First UI & Diagnostics",
-    whats_new_sponsor_desc: "จัดเลย์เอาต์หน้า Projects แบบ 3 แท็บ พร้อมเปรียบเทียบ Snapshot ระหว่างติดตั้งและบำรุงรักษา",
+    whats_new_title: "มีอะไรใหม่ใน v1.4.0",
+    whats_new_diag_title: "เลือกโปรไฟล์อุปกรณ์ตรงหน้า Unit Scan + Batch Apply",
+    whats_new_diag_desc: "สแกนเจอ Slave ID แล้วเลือกรุ่นอุปกรณ์ได้ทันที พร้อมกำหนด DataType / Scale / Unit อัตโนมัติเข้าหน้า Read Data",
+    whats_new_float_title: "24+ Presets ยอดนิยมในไทยและสากล",
+    whats_new_float_desc: "รวมโปรไฟล์ Eastron SDM120/230/630, Schneider PM2200/PM5000, CHINT DTSU666/DDSU666, Huawei SUN2000, Sungrow, Deye, ABB/Delta VFD และ XY-MD02 / Soil 7-in-1",
+    whats_new_exception_title: "Import .mbmap.json (900+ รุ่นจาก GitHub)",
+    whats_new_exception_desc: "นำเข้าไฟล์ register map มาตรฐาน CC0 จาก mbmap-library เข้ามาใช้งานใน ModScan ได้ทันที",
+    whats_new_sponsor_title: "ปรับปรุงระบบ OTA Auto-Update",
+    whats_new_sponsor_desc: "แสดงแถบความคืบหน้า MB/s เรียลไทม์ รองรับ auto-install และสร้าง macOS .zip สำหรับอัปเดต",
   },
   en: {
     // Navigation
@@ -748,15 +748,15 @@ export const i18n = {
     diag_export_error: "Error:",
 
     // Home Page - What's New
-    whats_new_title: "What's New in v1.3.0",
-    whats_new_diag_title: "Point-to-Point Excel (.xlsx) & Branded PDF",
-    whats_new_diag_desc: "4-sheet Excel commissioning workbook, custom company logo/doc number, and live scaled readings in handover reports",
-    whats_new_float_title: "40001 Addressing & 4-Way Byte Order",
-    whats_new_float_desc: "Instant 0-based / 1-based (40001) address toggle on Read & Write plus side-by-side ABCD/CDAB/BADC/DCBA preview",
-    whats_new_exception_title: "Read CSV Snapshot & Continuous Log",
-    whats_new_exception_desc: "Export scaled register snapshots or stream polling cycles directly to CSV on Read & Poll",
-    whats_new_sponsor_title: "Restraint-First UI & Diagnostics",
-    whats_new_sponsor_desc: "3-tab Project workspace layout and baseline vs PM diagnostic snapshot comparison",
+    whats_new_title: "What's New in v1.4.0",
+    whats_new_diag_title: "Inline Scan-to-Profile & Batch Apply",
+    whats_new_diag_desc: "Assign a device profile straight from Unit Scan results with pre-calibrated Decode Format, Byte Order, Scale, and Unit synced to Read & Poll",
+    whats_new_float_title: "24+ Thailand & Global Popular Presets",
+    whats_new_float_desc: "Pre-built register maps for Eastron SDM120/230/630, Schneider PM2200/PM5000, CHINT DTSU666/DDSU666, Huawei SUN2000, Sungrow, Deye, ABB/Delta VFD, XY-MD02 & Soil 7-in-1",
+    whats_new_exception_title: "Open .mbmap.json Importer (900+ Devices)",
+    whats_new_exception_desc: "Import CC0-1.0 JSON register maps directly from mbmap-library into ModScan",
+    whats_new_sponsor_title: "OTA Auto-Updater & macOS ZIP Support",
+    whats_new_sponsor_desc: "Live download progress with MB/s speed, autoInstallOnAppQuit, macOS .zip update targets, and manual update feedback",
   },
 };
 

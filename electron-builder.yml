@@ -36,6 +36,7 @@ mac:
   category: public.app-category.utilities
   target:
     - dmg
+    - zip
   icon: public/icon.icns
   extraResources:
     - from: bin/cloudflared-darwin-amd64

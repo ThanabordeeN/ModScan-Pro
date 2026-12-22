@@ -4,6 +4,19 @@ All notable changes to ModScan Pro Community are documented here.
 
 ---
 
+## [v1.4.0] — 2026-12-22
+
+### New Features
+- **Zero-Friction Scan-to-Profile Assignment** — Select a device profile directly inline on each discovered Slave ID row in Unit Scan (or batch-apply one preset to all online devices) and jump straight into Read & Poll
+- **Auto-Calibrated Read Cards from Profiles** — `buildWorkspaceFromProfile` and `mergeProfileIntoWorkspace` now sync `decodeFormat`, `byteOrder`, `scaleFactor`, and `unit` directly into `/read` polling cards automatically
+- **Expanded Preset Library (Thailand & Global Popular Models)** — Added verified presets across Meters (`Eastron SDM120/230`, `Schneider PM2100/PM2200`, `CHINT DDSU666`, `Acrel ADW300`, `Siemens PAC3120/3220`, `Carlo Gavazzi EM24-IS`, `Socomec DIRIS A-40`), Solar Inverters (`Huawei SUN2000`, `Sungrow SG`, `Growatt MIN/MIC/MOD`, `Solis`, `Deye/Sunsynk`), VFDs (`ABB ACS580/ACH580`, `Delta MS300`), and RS-485 Sensors (`XY-MD02`, `JXCT JXBS-3001 Soil 7-in-1`, `Generic 4-in-1 Soil`, `Waveshare RTU Relay`)
+- **`.mbmap.json` Importer** — Import CC0-1.0 register maps from `nobrega8/mbmap-library` (900+ devices) in Project Management
+
+### Fixes
+- **OTA Auto-Updater Reliability** — Added `zip` target for macOS (`latest-mac.yml`), enabled `autoInstallOnAppQuit`, wired live `downloading` state and MB/s progress UI, and added clear manual check status plus macOS unsigned fallback link
+
+---
+
 ## [v1.3.0] — 2026-12-22
 
 ### New Features

@@ -35,9 +35,15 @@ import {
 import type { ReadExportRow } from "@/lib/read-export";
 import {
   DEVICE_PROFILES,
+  getAllAvailableProfiles,
   getDeviceProfileById,
-  buildWorkspaceFromProfile,
+  mergeProfileIntoWorkspace,
+  parseMbmapJson,
+  saveStoredCustomProfile,
+  setSlaveProfileBinding,
+  type DeviceProfile,
 } from "@/lib/device-profiles";
+import type { DashboardCard } from "@/types/dashboard";
 
 type ProjectTab = "workspace" | "profiles" | "report";
 
@@ -133,9 +139,13 @@ export default function ProjectsPage() {
     typeof window !== "undefined" ? getWindowItem("modscan_report_logo") || "" : "",
   );
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
+  const [allProfiles, setAllProfiles] = useState<DeviceProfile[]>(() =>
+    getAllAvailableProfiles(),
+  );
   const [selectedProfileId, setSelectedProfileId] = useState(DEVICE_PROFILES[0].id);
   const [profileSlaveId, setProfileSlaveId] = useState(1);
   const registerFileInputRef = useRef<HTMLInputElement | null>(null);
+  const mbmapFileInputRef = useRef<HTMLInputElement | null>(null);
   const logoFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -310,27 +320,66 @@ export default function ProjectsPage() {
   };
 
   const selectedProfile =
-    getDeviceProfileById(selectedProfileId) || DEVICE_PROFILES[0];
+    getDeviceProfileById(selectedProfileId) || allProfiles[0] || DEVICE_PROFILES[0];
 
   const handleApplyProfile = () => {
-    const built = buildWorkspaceFromProfile(selectedProfile, profileSlaveId);
+    let existingCards: DashboardCard[] = [];
+    if (typeof window !== "undefined") {
+      try {
+        const raw = getWindowItem("dashboard_cards");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) existingCards = parsed;
+        }
+      } catch { /* ignore */ }
+    }
+    const existingAlias = deviceAliases.find((d) => d.slaveId === profileSlaveId)?.alias;
+    const merged = mergeProfileIntoWorkspace(selectedProfile, profileSlaveId, {
+      readRanges,
+      dashboardCards: existingCards,
+      registerAliases,
+      existingAlias,
+    });
     setAlias(
-      built.deviceAlias.slaveId,
-      built.deviceAlias.alias,
-      built.deviceAlias.description,
-      built.deviceAlias.remark,
+      merged.deviceAlias.slaveId,
+      merged.deviceAlias.alias,
+      merged.deviceAlias.description,
+      merged.deviceAlias.remark,
     );
-    const existingIds = new Set(readRanges.map((r) => r.id));
-    const mergedRanges = [
-      ...readRanges,
-      ...built.readRanges.filter((r) => !existingIds.has(r.id)),
-    ];
-    setReadRanges(mergedRanges);
-    setRegisterAliases({ ...registerAliases, ...built.registerAliases });
+    setReadRanges(merged.readRanges);
+    setRegisterAliases(merged.registerAliases);
+    if (typeof window !== "undefined") {
+      setWindowItem("dashboard_cards", JSON.stringify(merged.dashboardCards));
+    }
+    setSlaveProfileBinding(profileSlaveId, selectedProfile.id);
     showMessage(
       "success",
-      `Applied ${selectedProfile.manufacturer} ${selectedProfile.model} to Slave ID ${profileSlaveId}`,
+      `Applied ${selectedProfile.manufacturer} ${selectedProfile.model} to Slave ID ${profileSlaveId} (${merged.dashboardCards.length} Read cards synced)`,
     );
+  };
+
+  const handleImportMbmapFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const content = await file.text();
+      const imported = parseMbmapJson(content);
+      saveStoredCustomProfile(imported);
+      const updated = getAllAvailableProfiles();
+      setAllProfiles(updated);
+      setSelectedProfileId(imported.id);
+      showMessage(
+        "success",
+        `Imported ${imported.manufacturer} ${imported.model} (${imported.registers.length} registers)`,
+      );
+    } catch (err) {
+      showMessage(
+        "error",
+        err instanceof Error ? err.message : "Failed to parse .mbmap.json file",
+      );
+    } finally {
+      if (mbmapFileInputRef.current) mbmapFileInputRef.current.value = "";
+    }
   };
 
   const registerAliasCount = Object.values(registerAliases).filter(
@@ -867,13 +916,30 @@ export default function ProjectsPage() {
       {activeTab === "profiles" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 instrument-panel p-6 space-y-4">
-            <div>
-              <h2 className="text-base font-semibold text-app-text">
-                Device Profile Library
-              </h2>
-              <p className="text-xs text-app-muted mt-1">
-                Apply pre-configured register maps directly to a Slave ID.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-app-text">
+                  Device Profile Library ({allProfiles.length} Presets)
+                </h2>
+                <p className="text-xs text-app-muted mt-1">
+                  Apply pre-configured Thailand & global register maps or import any .mbmap.json from mbmap-library.
+                </p>
+              </div>
+              <input
+                ref={mbmapFileInputRef}
+                type="file"
+                accept=".json,.mbmap.json"
+                className="hidden"
+                onChange={handleImportMbmapFile}
+              />
+              <button
+                type="button"
+                onClick={() => mbmapFileInputRef.current?.click()}
+                className="instrument-button flex items-center gap-1.5 text-xs whitespace-nowrap"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Import .mbmap.json
+              </button>
             </div>
 
             <div className="flex flex-col sm:flex-row items-end gap-3">
@@ -884,7 +950,7 @@ export default function ProjectsPage() {
                   onChange={(e) => setSelectedProfileId(e.target.value)}
                   className="instrument-input w-full"
                 >
-                  {DEVICE_PROFILES.map((p) => (
+                  {allProfiles.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.manufacturer} {p.model} — {p.category} ({p.verificationStatus})
                     </option>

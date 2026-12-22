@@ -24,7 +24,8 @@ import {
 } from "@/lib/read-export";
 import {
   getDeviceProfileById,
-  buildWorkspaceFromProfile,
+  mergeProfileIntoWorkspace,
+  setSlaveProfileBinding,
 } from "@/lib/device-profiles";
 import {
   buildCommissioningReportData,
@@ -447,16 +448,34 @@ export default function AutomationBridge() {
             const profile = getDeviceProfileById(String(payload.profileId || ""));
             if (!profile) throw new Error(`Unknown device profile: ${payload.profileId}`);
             const slaveId = Math.max(1, Math.min(247, Number(payload.slaveId ?? 1) || 1));
-            const ws = buildWorkspaceFromProfile(profile, slaveId);
-            ctx.project.setAlias(ws.deviceAlias.slaveId, ws.deviceAlias.alias, undefined, ws.deviceAlias.remark);
-            const nextAliases = { ...ctx.project.registerAliases, ...ws.registerAliases };
-            ctx.project.setRegisterAliases(nextAliases);
+            let currentCards: DashboardCard[] = [];
+            try {
+              const rawCards = getWindowItem("dashboard_cards");
+              if (rawCards) {
+                const parsed = JSON.parse(rawCards);
+                if (Array.isArray(parsed)) currentCards = parsed;
+              }
+            } catch { /* ignore */ }
+            const existingAlias = ctx.project.deviceAliases.find((d) => d.slaveId === slaveId)?.alias;
+            const merged = mergeProfileIntoWorkspace(profile, slaveId, {
+              readRanges: ctx.modbus.readRanges,
+              dashboardCards: currentCards,
+              registerAliases: ctx.project.registerAliases,
+              existingAlias,
+            });
+            ctx.project.setAlias(merged.deviceAlias.slaveId, merged.deviceAlias.alias, merged.deviceAlias.description, merged.deviceAlias.remark);
+            ctx.modbus.setReadRanges(merged.readRanges);
+            ctx.project.setRegisterAliases(merged.registerAliases);
+            setWindowItem("dashboard_cards", JSON.stringify(merged.dashboardCards));
+            setSlaveProfileBinding(slaveId, profile.id);
             ctx.modbus.setSelectedSlaveId(slaveId);
             window.dispatchEvent(new CustomEvent("modscan:projects-sync"));
             result = {
               profileId: profile.id,
               slaveId,
-              registerAliasCount: Object.keys(ws.registerAliases).length,
+              readRangeCount: merged.readRanges.length,
+              dashboardCardCount: merged.dashboardCards.length,
+              registerAliasCount: Object.keys(merged.registerAliases).length,
             };
             break;
           }

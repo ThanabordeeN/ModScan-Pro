@@ -1,5 +1,7 @@
 "use client";
 
+import { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import {
   Search,
   Loader2,
@@ -10,13 +12,25 @@ import {
   Download,
   History,
   Trash2,
+  ArrowRight,
+  Layers,
 } from "lucide-react";
 import ConnectionSettings from "@/components/ConnectionSettings";
 import { useModbus } from "@/context/ModbusContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useProject } from "@/context/ProjectContext";
+import { getWindowItem, setWindowItem } from "@/lib/window-storage";
+import type { DashboardCard } from "@/types/dashboard";
+import {
+  getAllAvailableProfiles,
+  getDeviceProfileById,
+  mergeProfileIntoWorkspace,
+  getSlaveProfileBindings,
+  setSlaveProfileBinding,
+} from "@/lib/device-profiles";
 
 export default function ScanPage() {
+  const router = useRouter();
   const {
     isConnectionReady,
     scannedDevices,
@@ -39,9 +53,111 @@ export default function ScanPage() {
     clearScanHistory,
     selectedSlaveId,
     setSelectedSlaveId,
+    readRanges,
+    setReadRanges,
   } = useModbus();
-  const { t } = useLanguage();
-  const { deviceAliases, setAlias } = useProject();
+  const { t, language } = useLanguage();
+  const { deviceAliases, setAlias, registerAliases, setRegisterAliases } = useProject();
+
+  const availableProfiles = useMemo(() => getAllAvailableProfiles(), []);
+  const profileCategories = useMemo(
+    () => Array.from(new Set(availableProfiles.map((p) => p.category))),
+    [availableProfiles],
+  );
+  const [slaveBindings, setSlaveBindings] = useState<Record<number, string>>(() =>
+    getSlaveProfileBindings(),
+  );
+  const [batchProfileId, setBatchProfileId] = useState<string>(
+    () => availableProfiles[0]?.id || "eastron-sdm630",
+  );
+  const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
+
+  const readStoredCards = (): DashboardCard[] => {
+    if (typeof window === "undefined") return [];
+    const saved = getWindowItem("dashboard_cards");
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const applyProfileToSlave = (slaveId: number, profileId: string) => {
+    if (!profileId) return;
+    const profile = getDeviceProfileById(profileId);
+    if (!profile) return;
+
+    const existingAlias = deviceAliases.find((d) => d.slaveId === slaveId)?.alias;
+    const merged = mergeProfileIntoWorkspace(profile, slaveId, {
+      readRanges,
+      dashboardCards: readStoredCards(),
+      registerAliases,
+      existingAlias,
+    });
+
+    setAlias(
+      merged.deviceAlias.slaveId,
+      merged.deviceAlias.alias,
+      merged.deviceAlias.description,
+      merged.deviceAlias.remark,
+    );
+    setReadRanges(merged.readRanges);
+    setRegisterAliases(merged.registerAliases);
+    if (typeof window !== "undefined") {
+      setWindowItem("dashboard_cards", JSON.stringify(merged.dashboardCards));
+    }
+    setSlaveBindings(setSlaveProfileBinding(slaveId, profile.id));
+    setSelectedSlaveId(slaveId);
+    setProfileFeedback(
+      language === "th"
+        ? `ตั้งค่า ${profile.manufacturer} ${profile.model} ให้ ID ${slaveId} แล้ว (${profile.registers.length} registers พร้อมอ่านบน Read Data)`
+        : `Applied ${profile.manufacturer} ${profile.model} to Slave ID ${slaveId} (${profile.registers.length} calibrated registers ready on Read Data)`,
+    );
+  };
+
+  const handleBatchApplyToOnline = () => {
+    const profile = getDeviceProfileById(batchProfileId);
+    if (!profile || scannedDevices.length === 0) return;
+
+    let workingRanges = [...readRanges];
+    let workingCards = readStoredCards();
+    let workingRegAliases = { ...registerAliases };
+    let nextBindings = { ...slaveBindings };
+
+    for (const dev of scannedDevices) {
+      const existingAlias = deviceAliases.find((d) => d.slaveId === dev.address)?.alias;
+      const merged = mergeProfileIntoWorkspace(profile, dev.address, {
+        readRanges: workingRanges,
+        dashboardCards: workingCards,
+        registerAliases: workingRegAliases,
+        existingAlias,
+      });
+      setAlias(
+        merged.deviceAlias.slaveId,
+        merged.deviceAlias.alias,
+        merged.deviceAlias.description,
+        merged.deviceAlias.remark,
+      );
+      workingRanges = merged.readRanges;
+      workingCards = merged.dashboardCards;
+      workingRegAliases = merged.registerAliases;
+      nextBindings = setSlaveProfileBinding(dev.address, profile.id);
+    }
+
+    setReadRanges(workingRanges);
+    setRegisterAliases(workingRegAliases);
+    if (typeof window !== "undefined") {
+      setWindowItem("dashboard_cards", JSON.stringify(workingCards));
+    }
+    setSlaveBindings(nextBindings);
+    setProfileFeedback(
+      language === "th"
+        ? `ตั้งค่า ${profile.manufacturer} ${profile.model} ให้ทั้ง ${scannedDevices.length} อุปกรณ์ที่ออนไลน์แล้ว`
+        : `Applied ${profile.manufacturer} ${profile.model} to all ${scannedDevices.length} online devices`,
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -225,145 +341,261 @@ export default function ScanPage() {
                 </div>
               ) : (
                 allDevices.length > 0 && (
-                  <div className="overflow-hidden rounded-instrument border border-app-border bg-app-surface">
-                    <table className="instrument-table">
-                      <thead>
-                        <tr>
-                          {scanDiff && (
-                            <th className="w-10">{t("scan_diff_title")}</th>
-                          )}
-                          <th>{t("scan_header_address")}</th>
-                          <th>{t("scan_header_response")}</th>
-                          <th>{t("scan_header_status")}</th>
-                          <th>{t("scan_header_register")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {allDevices.map((device) => {
-                          const isAdded = addedAddrs.has(device.address);
-                          const isRemoved = removedAddrs.has(device.address);
+                  <div className="space-y-3">
+                    {scannedDevices.length > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-instrument border border-app-border bg-[var(--surface-2)]">
+                        <div className="flex items-center gap-2 text-xs font-medium text-app-text">
+                          <Layers className="w-4 h-4 text-instrument-accent shrink-0" />
+                          <span>
+                            {language === "th"
+                              ? "กำหนด Profile ด่วนให้ทุก ID ที่พบ:"
+                              : "Quick-assign profile to all online IDs:"}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 flex-1 justify-end">
+                          <select
+                            value={batchProfileId}
+                            onChange={(e) => setBatchProfileId(e.target.value)}
+                            className="instrument-input text-xs max-w-xs"
+                          >
+                            {profileCategories.map((cat) => (
+                              <optgroup key={cat} label={cat}>
+                                {availableProfiles
+                                  .filter((p) => p.category === cat)
+                                  .map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.manufacturer} {p.model}
+                                    </option>
+                                  ))}
+                              </optgroup>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={handleBatchApplyToOnline}
+                            className="instrument-button-primary text-xs px-3 py-1.5 whitespace-nowrap"
+                          >
+                            {language === "th"
+                              ? `ใช้กับทั้งหมด (${scannedDevices.length})`
+                              : `Apply All (${scannedDevices.length})`}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => router.push("/read")}
+                            className="instrument-button text-xs px-3 py-1.5 flex items-center gap-1 whitespace-nowrap"
+                          >
+                            {language === "th" ? "ไปหน้า Read Data" : "Open Read Data"}
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
-                          const isSelected =
-                            !isRemoved && selectedSlaveId === device.address;
-                          const rowBg = isSelected
-                            ? "bg-instrument-accent/10 hover:bg-instrument-accent/15"
-                            : isAdded
-                            ? "bg-instrument-ok/10 hover:bg-instrument-ok/20"
-                            : isRemoved
-                              ? "bg-instrument-danger/10 hover:bg-instrument-danger/20 opacity-60"
-                              : "bg-app-surface hover:bg-app-muted/10";
+                    {profileFeedback && (
+                      <div className="flex items-center justify-between gap-3 px-3 py-2 rounded-instrument border border-instrument-ok/30 bg-instrument-ok/10 text-xs text-instrument-ok font-medium">
+                        <span>{profileFeedback}</span>
+                        <button
+                          type="button"
+                          onClick={() => router.push("/read")}
+                          className="underline font-semibold flex items-center gap-1 shrink-0"
+                        >
+                          {language === "th" ? "อ่านค่าเลย" : "Read Now"}
+                          <ArrowRight className="w-3 h-3" />
+                        </button>
+                      </div>
+                    )}
 
-                          return (
-                            <tr
-                              key={device.address}
-                              className={`${rowBg} ${isRemoved ? "" : "cursor-pointer"}`}
-                              onClick={() => {
-                                if (!isRemoved) setSelectedSlaveId(device.address);
-                              }}
-                            >
-                              {scanDiff && (
-                                <td className="text-center">
-                                  {isAdded && (
-                                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-instrument bg-instrument-ok text-white text-xs font-bold">
-                                      +
-                                    </span>
+                    <div className="overflow-x-auto rounded-instrument border border-app-border bg-app-surface">
+                      <table className="instrument-table">
+                        <thead>
+                          <tr>
+                            {scanDiff && (
+                              <th className="w-10">{t("scan_diff_title")}</th>
+                            )}
+                            <th>{t("scan_header_address")}</th>
+                            <th>{language === "th" ? "โปรไฟล์อุปกรณ์" : "Device Profile"}</th>
+                            <th>{t("scan_header_response")}</th>
+                            <th>{t("scan_header_status")}</th>
+                            <th>{t("scan_header_register")}</th>
+                            <th className="w-24 text-right"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {allDevices.map((device) => {
+                            const isAdded = addedAddrs.has(device.address);
+                            const isRemoved = removedAddrs.has(device.address);
+                            const boundProfileId = slaveBindings[device.address] || "";
+
+                            const isSelected =
+                              !isRemoved && selectedSlaveId === device.address;
+                            const rowBg = isSelected
+                              ? "bg-instrument-accent/10 hover:bg-instrument-accent/15"
+                              : isAdded
+                              ? "bg-instrument-ok/10 hover:bg-instrument-ok/20"
+                              : isRemoved
+                                ? "bg-instrument-danger/10 hover:bg-instrument-danger/20 opacity-60"
+                                : "bg-app-surface hover:bg-app-muted/10";
+
+                            return (
+                              <tr
+                                key={device.address}
+                                className={`${rowBg} ${isRemoved ? "" : "cursor-pointer"}`}
+                                onClick={() => {
+                                  if (!isRemoved) setSelectedSlaveId(device.address);
+                                }}
+                              >
+                                {scanDiff && (
+                                  <td className="text-center">
+                                    {isAdded && (
+                                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-instrument bg-instrument-ok text-white text-xs font-bold">
+                                        +
+                                      </span>
+                                    )}
+                                    {isRemoved && (
+                                      <span className="inline-flex items-center justify-center w-5 h-5 rounded-instrument bg-instrument-danger text-white text-xs font-bold">
+                                        −
+                                      </span>
+                                    )}
+                                  </td>
+                                )}
+                                <td className="flex items-center gap-2.5">
+                                  <span
+                                    data-kind="address"
+                                    className={`inline-flex items-center px-2.5 py-1 instrument-input font-bold min-w-[3.2rem] justify-center ${
+                                      isSelected
+                                        ? "bg-instrument-accent text-white"
+                                        : isAdded
+                                        ? "bg-instrument-ok/20 text-instrument-ok"
+                                        : isRemoved
+                                          ? "bg-instrument-danger/20 text-instrument-danger line-through"
+                                          : "bg-app-muted/10 text-app-text"
+                                    }`}
+                                  >
+                                    {device.address}
+                                  </span>
+                                  {!isRemoved && (
+                                    <input
+                                      type="text"
+                                      onClick={(e) => e.stopPropagation()}
+                                      value={
+                                        deviceAliases.find(
+                                          (d) => d.slaveId === device.address,
+                                        )?.alias || ""
+                                      }
+                                      onChange={(e) => {
+                                        const existing = deviceAliases.find(
+                                          (d) => d.slaveId === device.address,
+                                        );
+                                        setAlias(
+                                          device.address,
+                                          e.target.value,
+                                          existing?.description,
+                                          existing?.remark,
+                                        );
+                                      }}
+                                      placeholder={t("project_alias") + "..."}
+                                      className="instrument-input flex-1 min-w-[130px] max-w-[200px]"
+                                    />
                                   )}
-                                  {isRemoved && (
-                                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-instrument bg-instrument-danger text-white text-xs font-bold">
-                                      −
+                                  {isRemoved &&
+                                    deviceAliases.find(
+                                      (d) => d.slaveId === device.address,
+                                    )?.alias && (
+                                      <span className="text-instrument-danger text-sm line-through">
+                                        {
+                                          deviceAliases.find(
+                                            (d) => d.slaveId === device.address,
+                                          )?.alias
+                                        }
+                                      </span>
+                                    )}
+                                </td>
+                                <td onClick={(e) => e.stopPropagation()}>
+                                  {!isRemoved ? (
+                                    <select
+                                      aria-label={`Profile for Slave ID ${device.address}`}
+                                      value={boundProfileId}
+                                      onChange={(e) =>
+                                        applyProfileToSlave(device.address, e.target.value)
+                                      }
+                                      className="instrument-input text-xs min-w-[190px] max-w-[240px]"
+                                    >
+                                      <option value="">
+                                        {language === "th" ? "เลือกรุ่นอุปกรณ์…" : "Select profile…"}
+                                      </option>
+                                      {profileCategories.map((cat) => (
+                                        <optgroup key={cat} label={cat}>
+                                          {availableProfiles
+                                            .filter((p) => p.category === cat)
+                                            .map((p) => (
+                                              <option key={p.id} value={p.id}>
+                                                {p.manufacturer} {p.model}
+                                              </option>
+                                            ))}
+                                        </optgroup>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <span className="text-xs text-app-muted">—</span>
+                                  )}
+                                </td>
+                                <td
+                                  data-kind="value"
+                                  className={
+                                    isRemoved
+                                      ? "text-instrument-danger line-through"
+                                      : "text-app-text"
+                                  }
+                                >
+                                  {device.responseTime}ms
+                                </td>
+                                <td>
+                                  {isRemoved ? (
+                                    <span className="inline-flex items-center gap-1.5 text-instrument-danger">
+                                      <XCircle className="w-4 h-4" />
+                                      {t("scan_diff_removed")}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1.5 text-instrument-ok">
+                                      <CheckCircle2 className="w-4 h-4" />
+                                      {t("scan_status_online")}
                                     </span>
                                   )}
                                 </td>
-                              )}
-                              <td className="flex items-center gap-3">
-                                <span
-                                  data-kind="address"
-                                  className={`inline-flex items-center px-2.5 py-1 instrument-input font-bold min-w-[3.5rem] justify-center ${
-                                    isSelected
-                                      ? "bg-instrument-accent text-white"
-                                      : isAdded
-                                      ? "bg-instrument-ok/20 text-instrument-ok"
-                                      : isRemoved
-                                        ? "bg-instrument-danger/20 text-instrument-danger line-through"
-                                        : "bg-app-muted/10 text-app-text"
-                                  }`}
+                                <td
+                                  data-kind="value"
+                                  className={
+                                    isRemoved
+                                      ? "text-instrument-danger line-through"
+                                      : "text-app-text"
+                                  }
                                 >
-                                  {device.address}
-                                </span>
-                                {!isRemoved && (
-                                  <input
-                                    type="text"
-                                    value={
-                                      deviceAliases.find(
-                                        (d) => d.slaveId === device.address,
-                                      )?.alias || ""
-                                    }
-                                    onChange={(e) => {
-                                      const existing = deviceAliases.find(
-                                        (d) => d.slaveId === device.address,
-                                      );
-                                      setAlias(
-                                        device.address,
-                                        e.target.value,
-                                        existing?.description,
-                                        existing?.remark,
-                                      );
-                                    }}
-                                    placeholder={t("project_alias") + "..."}
-                                    className="instrument-input flex-1 max-w-xs"
-                                  />
-                                )}
-                                {isRemoved &&
-                                  deviceAliases.find(
-                                    (d) => d.slaveId === device.address,
-                                  )?.alias && (
-                                    <span className="text-instrument-danger text-sm line-through">
-                                      {
-                                        deviceAliases.find(
-                                          (d) => d.slaveId === device.address,
-                                        )?.alias
-                                      }
-                                    </span>
+                                  {device.holdingRegisters?.[0] ?? "-"}
+                                </td>
+                                <td
+                                  className="text-right"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {!isRemoved && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedSlaveId(device.address);
+                                        router.push("/read");
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-instrument-sm border border-app-border text-xs font-medium text-app-text hover:border-instrument-accent hover:text-instrument-accent transition-colors whitespace-nowrap"
+                                    >
+                                      {language === "th" ? "อ่านค่า" : "Read"}
+                                      <ArrowRight className="w-3 h-3" />
+                                    </button>
                                   )}
-                              </td>
-                              <td
-                                data-kind="value"
-                                className={
-                                  isRemoved
-                                    ? "text-instrument-danger line-through"
-                                    : "text-app-text"
-                                }
-                              >
-                                {device.responseTime}ms
-                              </td>
-                              <td>
-                                {isRemoved ? (
-                                  <span className="inline-flex items-center gap-1.5 text-instrument-danger">
-                                    <XCircle className="w-4 h-4" />
-                                    {t("scan_diff_removed")}
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1.5 text-instrument-ok">
-                                    <CheckCircle2 className="w-4 h-4" />
-                                    {t("scan_status_online")}
-                                  </span>
-                                )}
-                              </td>
-                              <td
-                                data-kind="value"
-                                className={
-                                  isRemoved
-                                    ? "text-instrument-danger line-through"
-                                    : "text-app-text"
-                                }
-                              >
-                                {device.holdingRegisters?.[0] ?? "-"}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 )
               )}

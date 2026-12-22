@@ -241,7 +241,10 @@ export default function Navigation() {
             {isElectron() ? (
               <>
                 <button
-                  onClick={() => updateAPI.check()}
+                  onClick={() => {
+                    window.dispatchEvent(new CustomEvent('modscan:update-manual-check'));
+                    updateAPI.check();
+                  }}
                   className="flex items-center justify-center p-2 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors"
                   title="Check for Updates"
                 >

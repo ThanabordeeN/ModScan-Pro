@@ -105,7 +105,7 @@ function sendJson(res, statusCode, data) {
   res.end(JSON.stringify(data));
 }
 
-function createAutomationManager({ windowManager, logger, apiToken = process.env.MODSCAN_API_TOKEN || null, appVersion = '1.3.0' }) {
+function createAutomationManager({ windowManager, logger, apiToken = process.env.MODSCAN_API_TOKEN || null, appVersion = '1.4.0' }) {
   let latestState = {
     route: '/',
     demoMode: false,

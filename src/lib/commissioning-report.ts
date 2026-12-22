@@ -1,9 +1,13 @@
 import type { ModbusDevice, ReadRange } from "@/types/modbus";
 import type { DeviceAlias, ProjectConnection } from "@/types/project";
 import type { OperationalErrorLog, ActionLog } from "@/types/diagnostic";
+import type { ReadExportRow } from "./read-export";
+import { formatModbusAddress } from "./modbus-address";
+import { buildXlsxWorkbook } from "./xlsx-writer";
 import { parseRegisterKey } from "./register-map";
 
 export type DeviceVerificationStatus = "passed" | "review" | "failed";
+export type P2PVerdict = "passed" | "failed" | "recorded";
 
 export interface CommissioningDeviceRow {
   slaveId: number;
@@ -21,16 +25,43 @@ export interface CommissioningRegisterRow {
   latestValue: string;
 }
 
+export interface CommissioningP2PRow {
+  slaveId: number;
+  functionCode: number;
+  address: number;
+  modiconAddress: string;
+  alias: string;
+  decodeFormat: string;
+  rawValue: number | null;
+  scaledValue: number | null;
+  unit: string;
+  measuredDisplay: string;
+  expectedRange: string;
+  verdict: P2PVerdict;
+  timestamp: string;
+}
+
+export interface RegisterExpectedRule {
+  min?: number;
+  max?: number;
+  unit?: string;
+}
+
 export interface CommissioningReportInput {
   projectName: string;
   customerName?: string;
   engineerName?: string;
+  companyName?: string;
+  companyLogoDataUrl?: string;
+  documentNumber?: string;
   notes?: string;
   connection: ProjectConnection;
   scannedDevices: ModbusDevice[];
   deviceAliases: DeviceAlias[];
   readRanges: ReadRange[];
   readData?: { rangeId: string; data: number[] }[] | null;
+  liveReadRows?: ReadExportRow[];
+  expectedRules?: Record<string, RegisterExpectedRule>;
   registerAliases: Record<string, string>;
   errors?: OperationalErrorLog[];
   actions?: ActionLog[];
@@ -42,6 +73,9 @@ export interface CommissioningReportData {
   projectName: string;
   customerName: string;
   engineerName: string;
+  companyName: string;
+  companyLogoDataUrl: string | null;
+  documentNumber: string;
   notes: string;
   generatedAt: string;
   connectionSummary: string;
@@ -53,10 +87,20 @@ export interface CommissioningReportData {
   averageLatencyMs: number | null;
   devices: CommissioningDeviceRow[];
   registers: CommissioningRegisterRow[];
+  p2pRows: CommissioningP2PRow[];
   errorCount: number;
   writeActionCount: number;
   recentErrors: OperationalErrorLog[];
   recentActions: ActionLog[];
+}
+
+function sanitizeLogoDataUrl(url?: string): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return null;
 }
 
 function escapeHtml(text: string | number): string {
@@ -178,6 +222,91 @@ export function buildCommissioningReportData(
       return a.address - b.address;
     });
 
+  // Map live Read & Poll rows by "{slaveId}-{fc}-{address}" for scaled engineering values
+  const liveByAddr = new Map<string, ReadExportRow>();
+  for (const row of input.liveReadRows || []) {
+    liveByAddr.set(`${row.slaveId}-${row.functionCode}-${row.address}`, row);
+  }
+  const rulesByAddr = input.expectedRules || {};
+
+  // Build P2P checkout rows merging live read readings + aliases + expected thresholds
+  const p2pMap = new Map<string, CommissioningP2PRow>();
+
+  for (const reg of registers) {
+    const addrKey = `${reg.slaveId}-${reg.functionCode}-${reg.address}`;
+    const live = liveByAddr.get(addrKey);
+    const rule = rulesByAddr[addrKey];
+    const measuredNum = live?.scaledValue ?? (reg.latestValue !== "—" && !Number.isNaN(Number(reg.latestValue)) ? Number(reg.latestValue) : null);
+    let verdict: P2PVerdict = "recorded";
+    let expectedRange = "—";
+    if (rule && (rule.min !== undefined || rule.max !== undefined)) {
+      const unitLabel = rule.unit || live?.unit || "";
+      expectedRange = `${rule.min ?? "-∞"} – ${rule.max ?? "+∞"}${unitLabel ? ` ${unitLabel}` : ""}`;
+      if (measuredNum === null) {
+        verdict = "failed";
+      } else {
+        const aboveMin = rule.min === undefined || measuredNum >= rule.min;
+        const belowMax = rule.max === undefined || measuredNum <= rule.max;
+        verdict = aboveMin && belowMax ? "passed" : "failed";
+      }
+    }
+    p2pMap.set(addrKey, {
+      slaveId: reg.slaveId,
+      functionCode: reg.functionCode,
+      address: reg.address,
+      modiconAddress: formatModbusAddress(reg.address, reg.functionCode, "1-based"),
+      alias: reg.alias,
+      decodeFormat: live?.decodeFormat || "raw",
+      rawValue: live?.rawValue ?? (reg.latestValue !== "—" && !Number.isNaN(Number(reg.latestValue)) ? Number(reg.latestValue) : null),
+      scaledValue: live?.scaledValue ?? null,
+      unit: live?.unit || rule?.unit || "",
+      measuredDisplay: live?.displayValue || reg.latestValue,
+      expectedRange,
+      verdict,
+      timestamp: live?.timestamp || generatedAt,
+    });
+  }
+
+  for (const live of input.liveReadRows || []) {
+    const addrKey = `${live.slaveId}-${live.functionCode}-${live.address}`;
+    if (p2pMap.has(addrKey)) continue;
+    const rule = rulesByAddr[addrKey];
+    let verdict: P2PVerdict = "recorded";
+    let expectedRange = "—";
+    if (rule && (rule.min !== undefined || rule.max !== undefined)) {
+      const unitLabel = rule.unit || live.unit || "";
+      expectedRange = `${rule.min ?? "-∞"} – ${rule.max ?? "+∞"}${unitLabel ? ` ${unitLabel}` : ""}`;
+      if (live.scaledValue === null) {
+        verdict = "failed";
+      } else {
+        const aboveMin = rule.min === undefined || live.scaledValue >= rule.min;
+        const belowMax = rule.max === undefined || live.scaledValue <= rule.max;
+        verdict = aboveMin && belowMax ? "passed" : "failed";
+      }
+    }
+    p2pMap.set(addrKey, {
+      slaveId: live.slaveId,
+      functionCode: live.functionCode,
+      address: live.address,
+      modiconAddress: formatModbusAddress(live.address, live.functionCode, "1-based"),
+      alias: live.registerAlias || live.cardName || `Reg ${live.address}`,
+      decodeFormat: live.decodeFormat,
+      rawValue: live.rawValue,
+      scaledValue: live.scaledValue,
+      unit: live.unit,
+      measuredDisplay: live.displayValue,
+      expectedRange,
+      verdict,
+      timestamp: live.timestamp,
+    });
+  }
+
+  const p2pRows = Array.from(p2pMap.values()).sort((a, b) => {
+    if (a.slaveId !== b.slaveId) return a.slaveId - b.slaveId;
+    if (a.functionCode !== b.functionCode) return a.functionCode - b.functionCode;
+    return a.address - b.address;
+  });
+
   const errors = input.errors || [];
   const actions = input.actions || [];
 
@@ -185,6 +314,9 @@ export function buildCommissioningReportData(
     projectName: input.projectName.trim() || "Untitled Modbus Project",
     customerName: input.customerName?.trim() || "—",
     engineerName: input.engineerName?.trim() || "Field Engineer",
+    companyName: input.companyName?.trim() || "ModScan by NounX Lab",
+    companyLogoDataUrl: sanitizeLogoDataUrl(input.companyLogoDataUrl),
+    documentNumber: input.documentNumber?.trim() || `COMM-${generatedAt.slice(0, 10).replace(/-/g, "")}`,
     notes: input.notes?.trim() || "",
     generatedAt,
     connectionSummary: formatConnectionSummary(input.connection),
@@ -196,6 +328,7 @@ export function buildCommissioningReportData(
     averageLatencyMs,
     devices,
     registers,
+    p2pRows,
     errorCount: errors.length,
     writeActionCount: actions.filter((a) => a.module === "write").length,
     recentErrors: errors.slice(0, 10),
@@ -252,6 +385,12 @@ export function renderCommissioningReportHtml(
     return `<span class="badge fail">FAILED</span>`;
   };
 
+  const verdictBadge = (verdict: P2PVerdict) => {
+    if (verdict === "passed") return `<span class="badge ok">PASS</span>`;
+    if (verdict === "failed") return `<span class="badge fail">FAIL</span>`;
+    return `<span class="badge neutral">RECORDED</span>`;
+  };
+
   const deviceRows = report.devices.length
     ? report.devices
         .map(
@@ -267,20 +406,22 @@ export function renderCommissioningReportHtml(
         .join("")
     : `<tr><td colspan="5" class="empty">No scanned or aliased devices recorded.</td></tr>`;
 
-  const registerRows = report.registers.length
-    ? report.registers
+  const registerRows = report.p2pRows.length
+    ? report.p2pRows
         .map(
           (r) => `
       <tr>
         <td class="mono">ID ${r.slaveId}</td>
-        <td class="mono">FC0${r.functionCode}</td>
-        <td class="mono">${r.address}</td>
+        <td class="mono">FC0${r.functionCode}:${r.address} (${r.modiconAddress})</td>
         <td>${escapeHtml(r.alias)}</td>
-        <td class="mono">${escapeHtml(r.latestValue)}</td>
+        <td class="mono">${escapeHtml(r.decodeFormat)}</td>
+        <td class="mono">${escapeHtml(r.measuredDisplay)}</td>
+        <td class="mono">${escapeHtml(r.expectedRange)}</td>
+        <td>${verdictBadge(r.verdict)}</td>
       </tr>`,
         )
         .join("")
-    : `<tr><td colspan="5" class="empty">No labeled registers recorded.</td></tr>`;
+    : `<tr><td colspan="7" class="empty">No labeled registers recorded.</td></tr>`;
 
   const errorRows = report.recentErrors.length
     ? report.recentErrors
@@ -302,43 +443,51 @@ export function renderCommissioningReportHtml(
   <meta charset="utf-8" />
   <title>Modbus Commissioning Report — ${escapeHtml(report.projectName)}</title>
   <style>
+    @page { size: A4; margin: 10mm 12mm; }
     * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 32px; background: #fff; line-height: 1.5; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 20px; background: #fff; line-height: 1.4; font-size: 12px; }
     .container { max-width: 960px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f8f62; padding-bottom: 16px; margin-bottom: 24px; }
-    .brand { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #0f8f62; }
-    h1 { margin: 4px 0 0; font-size: 24px; }
-    .meta { text-align: right; font-size: 12px; color: #4b5563; }
-    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
-    .kpi { border: 1px solid #d1d5db; padding: 12px 14px; background: #f9fafb; }
-    .kpi-label { font-size: 11px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.05em; }
-    .kpi-value { font-size: 20px; font-weight: 700; margin-top: 4px; }
-    .info-table, table { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 13px; }
-    th, td { border: 1px solid #d1d5db; padding: 8px 10px; text-align: left; }
-    th { background: #f3f4f6; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #374151; }
-    h2 { font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; color: #111827; border-left: 3px solid #0f8f62; padding-left: 8px; margin: 24px 0 10px; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-    .badge { display: inline-block; padding: 2px 7px; font-size: 11px; font-weight: 700; border-radius: 3px; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0891b2; padding-bottom: 12px; margin-bottom: 14px; gap: 16px; }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .company-logo { max-height: 44px; max-width: 140px; object-fit: contain; }
+    .brand { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #0891b2; }
+    h1 { margin: 2px 0 0; font-size: 20px; letter-spacing: -0.02em; }
+    .meta { text-align: right; font-size: 11px; color: #4b5563; line-height: 1.45; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi { border: 1px solid #d1d5db; padding: 8px 11px; background: #f9fafb; border-radius: 4px; }
+    .kpi-label { font-size: 10px; text-transform: uppercase; color: #6b7280; letter-spacing: 0.05em; }
+    .kpi-value { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .info-table, table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+    th, td { border: 1px solid #d1d5db; padding: 6px 8px; text-align: left; }
+    th { background: #f3f4f6; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #374151; }
+    h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #111827; border-left: 3px solid #0891b2; padding-left: 8px; margin: 14px 0 8px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+    .badge { display: inline-block; padding: 2px 6px; font-size: 10px; font-weight: 700; border-radius: 3px; }
     .badge.ok { background: #d1fae5; color: #065f46; }
     .badge.warn { background: #fef3c7; color: #92400e; }
     .badge.fail { background: #fee2e2; color: #991b1b; }
+    .badge.neutral { background: #e5e7eb; color: #374151; }
     .empty { text-align: center; color: #6b7280; font-style: italic; }
-    .notes { border: 1px solid #d1d5db; background: #f9fafb; padding: 12px; font-size: 13px; white-space: pre-wrap; margin-bottom: 24px; }
-    .signoff { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 32px; page-break-inside: avoid; }
-    .sign-box { border: 1px solid #d1d5db; padding: 16px; }
-    .sign-line { border-bottom: 1px solid #9ca3af; height: 42px; margin-bottom: 8px; }
-    footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #6b7280; display: flex; justify-content: space-between; }
-    @media print { body { padding: 16px; } .no-print { display: none; } }
+    .notes { border: 1px solid #d1d5db; background: #f9fafb; padding: 8px 10px; font-size: 12px; white-space: pre-wrap; margin-bottom: 14px; border-radius: 4px; }
+    .signoff { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; page-break-inside: avoid; }
+    .sign-box { border: 1px solid #d1d5db; padding: 12px; border-radius: 4px; }
+    .sign-line { border-bottom: 1px solid #9ca3af; height: 28px; margin-bottom: 6px; }
+    footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #e5e7eb; font-size: 10px; color: #6b7280; display: flex; justify-content: space-between; }
+    @media print { body { padding: 0; } .no-print { display: none; } }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <div>
-        <div class="brand">ModScan by NounX Lab</div>
-        <h1>Modbus Commissioning Report</h1>
+      <div class="header-left">
+        ${report.companyLogoDataUrl ? `<img src="${report.companyLogoDataUrl}" alt="Company Logo" class="company-logo" />` : ""}
+        <div>
+          <div class="brand">${escapeHtml(report.companyName)}</div>
+          <h1>Modbus Commissioning Report</h1>
+        </div>
       </div>
       <div class="meta">
+        <div>Doc: ${escapeHtml(report.documentNumber)}</div>
         <div>Generated: ${escapeHtml(new Date(report.generatedAt).toLocaleString())}</div>
         <div>${escapeHtml(report.connectionSummary)}</div>
       </div>
@@ -366,9 +515,9 @@ export function renderCommissioningReportHtml(
       <tbody>${deviceRows}</tbody>
     </table>
 
-    <h2>Register Verification</h2>
+    <h2>Point-to-Point (P2P) Register Verification</h2>
     <table>
-      <thead><tr><th>Slave ID</th><th>Function</th><th>Address</th><th>Register Alias</th><th>Latest Value</th></tr></thead>
+      <thead><tr><th>Slave</th><th>Address (0-idx / Modicon)</th><th>Parameter / Alias</th><th>Format</th><th>Measured Value</th><th>Expected</th><th>Verdict</th></tr></thead>
       <tbody>${registerRows}</tbody>
     </table>
 
@@ -392,10 +541,104 @@ export function renderCommissioningReportHtml(
     </div>
 
     <footer>
-      <span>Generated by ModScan Community (NounX Lab)</span>
+      <span>${escapeHtml(report.companyName)} · Generated by ModScan Pro</span>
       <span>https://modscan.nounxlab.com</span>
     </footer>
   </div>
 </body>
 </html>`;
+}
+
+/**
+ * Generates a 4-sheet Excel (.xlsx) commissioning workbook for Point-to-Point site handoff.
+ */
+export function buildCommissioningReportXlsx(
+  report: CommissioningReportData,
+): Uint8Array {
+  return buildXlsxWorkbook([
+    {
+      name: "Cover & Summary",
+      headers: ["Field", "Value"],
+      rows: [
+        ["Document No", report.documentNumber],
+        ["Company", report.companyName],
+        ["Project", report.projectName],
+        ["Customer / Site", report.customerName],
+        ["Field Engineer", report.engineerName],
+        ["Generated At", report.generatedAt],
+        ["Bus / Connection", report.connectionSummary],
+        ["Total Devices", report.totalDevices],
+        ["Passed Devices", report.passedCount],
+        ["Review Required", report.reviewCount],
+        ["Failed / Offline Devices", report.failedCount],
+        ["Availability %", report.availabilityPercent],
+        ["Average Latency (ms)", report.averageLatencyMs ?? "N/A"],
+        ["Error Log Count", report.errorCount],
+        ["Write Actions Count", report.writeActionCount],
+        ["Field Notes", report.notes],
+      ],
+    },
+    {
+      name: "Device Inventory",
+      headers: ["Slave ID", "Device Alias", "Status", "Response Time (ms)", "Remark"],
+      rows: report.devices.map((d) => [
+        d.slaveId,
+        d.alias,
+        d.status.toUpperCase(),
+        d.responseTimeMs,
+        d.remark,
+      ]),
+    },
+    {
+      name: "P2P Register Checkout",
+      headers: [
+        "Slave ID",
+        "Function",
+        "0-Based Addr",
+        "Modicon Addr",
+        "Parameter / Alias",
+        "Format",
+        "Raw Value",
+        "Measured Value",
+        "Unit",
+        "Expected Range",
+        "Verdict",
+        "Timestamp",
+      ],
+      rows: report.p2pRows.map((r) => [
+        r.slaveId,
+        `FC0${r.functionCode}`,
+        r.address,
+        r.modiconAddress,
+        r.alias,
+        r.decodeFormat,
+        r.rawValue,
+        r.scaledValue ?? r.measuredDisplay,
+        r.unit,
+        r.expectedRange,
+        r.verdict.toUpperCase(),
+        r.timestamp,
+      ]),
+    },
+    {
+      name: "Errors & Write Audit",
+      headers: ["Type", "Timestamp", "Severity / Risk", "Module", "Action / Message"],
+      rows: [
+        ...report.recentErrors.map((e) => [
+          "ERROR",
+          e.timestamp,
+          e.severity.toUpperCase(),
+          e.module,
+          e.userMessage || e.message,
+        ]),
+        ...report.recentActions.map((a) => [
+          "ACTION",
+          a.timestamp,
+          (a.riskLevel || "low").toUpperCase(),
+          a.module,
+          a.description || a.action,
+        ]),
+      ],
+    },
+  ]);
 }

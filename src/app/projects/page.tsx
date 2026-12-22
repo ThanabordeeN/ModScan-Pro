@@ -30,7 +30,9 @@ import {
   buildCommissioningReportData,
   renderCommissioningReportHtml,
   renderCommissioningReportCsv,
+  buildCommissioningReportXlsx,
 } from "@/lib/commissioning-report";
+import type { ReadExportRow } from "@/lib/read-export";
 import {
   DEVICE_PROFILES,
   getDeviceProfileById,
@@ -41,6 +43,18 @@ type ProjectTab = "workspace" | "profiles" | "report";
 
 function downloadTextFile(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function downloadBinaryFile(filename: string, bytes: Uint8Array, mimeType: string) {
+  const copy = new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  const blob = new Blob([copy], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -105,10 +119,18 @@ export default function ProjectsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [customerName, setCustomerName] = useState("");
   const [engineerName, setEngineerName] = useState("");
+  const [companyName, setCompanyName] = useState(() =>
+    typeof window !== "undefined" ? getWindowItem("modscan_report_company") || "" : "",
+  );
+  const [documentNumber, setDocumentNumber] = useState("");
+  const [companyLogoDataUrl, setCompanyLogoDataUrl] = useState(() =>
+    typeof window !== "undefined" ? getWindowItem("modscan_report_logo") || "" : "",
+  );
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [selectedProfileId, setSelectedProfileId] = useState(DEVICE_PROFILES[0].id);
   const [profileSlaveId, setProfileSlaveId] = useState(1);
   const registerFileInputRef = useRef<HTMLInputElement | null>(null);
+  const logoFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (currentProject) {
@@ -342,6 +364,37 @@ export default function ProjectsPage() {
     }
   };
 
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 512 * 1024) {
+      showMessage("error", "Logo image must be under 512 KB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (result) {
+        setCompanyLogoDataUrl(result);
+        setWindowItem("modscan_report_logo", result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const getLatestLiveReadRows = (): ReadExportRow[] => {
+    if (typeof window === "undefined") return [];
+    const saved = getWindowItem("modscan_latest_read_rows");
+    if (!saved) return [];
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
   const buildReport = async () => {
     let errors: OperationalErrorLog[] = [];
     let actions: ActionLog[] = [];
@@ -363,12 +416,16 @@ export default function ProjectsPage() {
         projectName.trim() || currentProject?.name || "Modbus Field Commissioning",
       customerName,
       engineerName,
+      companyName,
+      companyLogoDataUrl,
+      documentNumber,
       notes: projectNotes,
       connection,
       scannedDevices,
       deviceAliases,
       readRanges,
       readData,
+      liveReadRows: getLatestLiveReadRows(),
       registerAliases,
       errors,
       actions,
@@ -420,6 +477,25 @@ export default function ProjectsPage() {
         "text/csv;charset=utf-8;",
       );
       showMessage("success", "Exported commissioning report (CSV)");
+    } finally {
+      setIsGeneratingReport(false);
+    }
+  };
+
+  const handleExportCommissioningXlsx = async () => {
+    setIsGeneratingReport(true);
+    try {
+      const report = await buildReport();
+      const xlsx = buildCommissioningReportXlsx(report);
+      const slug = report.projectName
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]+/g, "-");
+      downloadBinaryFile(
+        `${slug}-commissioning-p2p.xlsx`,
+        xlsx,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      );
+      showMessage("success", "Exported commissioning workbook (.xlsx)");
     } finally {
       setIsGeneratingReport(false);
     }
@@ -894,14 +970,37 @@ export default function ProjectsPage() {
         <div className="instrument-panel p-6 max-w-3xl space-y-5">
           <div>
             <h2 className="text-base font-semibold text-app-text">
-              Commissioning Report
+              Commissioning Report & P2P Excel
             </h2>
             <p className="text-xs text-app-muted mt-1">
-              Generate a handover report from scanned devices ({scannedDevices.length}), device aliases ({deviceAliases.length}), register labels ({registerAliasCount}), and diagnostic logs.
+              Includes scanned devices ({scannedDevices.length}), device aliases ({deviceAliases.length}), register labels ({registerAliasCount}), live read values ({getLatestLiveReadRows().length}), and diagnostic logs.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="instrument-label mb-1.5">Company Name</label>
+              <input
+                type="text"
+                value={companyName}
+                onChange={(e) => {
+                  setCompanyName(e.target.value);
+                  setWindowItem("modscan_report_company", e.target.value);
+                }}
+                placeholder="e.g. ABC Engineering Co., Ltd."
+                className="instrument-input w-full"
+              />
+            </div>
+            <div>
+              <label className="instrument-label mb-1.5">Document No.</label>
+              <input
+                type="text"
+                value={documentNumber}
+                onChange={(e) => setDocumentNumber(e.target.value)}
+                placeholder="e.g. COMM-2026-001"
+                className="instrument-input w-full"
+              />
+            </div>
             <div>
               <label className="instrument-label mb-1.5">Customer / Site</label>
               <input
@@ -924,12 +1023,51 @@ export default function ProjectsPage() {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <input
+              ref={logoFileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleLogoUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => logoFileInputRef.current?.click()}
+              className="instrument-button flex items-center gap-2"
+            >
+              <Upload className="w-4 h-4" />
+              {companyLogoDataUrl ? "Change Company Logo" : "Upload Company Logo"}
+            </button>
+            {companyLogoDataUrl && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCompanyLogoDataUrl("");
+                  setWindowItem("modscan_report_logo", "");
+                }}
+                className="instrument-button text-app-muted"
+              >
+                Remove Logo
+              </button>
+            )}
+          </div>
+
           <div className="flex flex-wrap gap-3 pt-2">
+            <button
+              type="button"
+              onClick={handleExportCommissioningXlsx}
+              disabled={isGeneratingReport}
+              className="instrument-button-primary flex items-center gap-2 disabled:opacity-50"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Export Excel (.xlsx)
+            </button>
             <button
               type="button"
               onClick={() => handleExportCommissioningHtml(true)}
               disabled={isGeneratingReport}
-              className="instrument-button-primary flex items-center gap-2 disabled:opacity-50"
+              className="instrument-button flex items-center gap-2 disabled:opacity-50"
             >
               <Printer className="w-4 h-4" />
               Print / Save PDF
@@ -949,7 +1087,7 @@ export default function ProjectsPage() {
               disabled={isGeneratingReport}
               className="instrument-button flex items-center gap-2 disabled:opacity-50"
             >
-              <FileSpreadsheet className="w-4 h-4" />
+              <Download className="w-4 h-4" />
               Export CSV Summary
             </button>
           </div>

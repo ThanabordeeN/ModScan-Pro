@@ -5,6 +5,8 @@ import { Check, X, Pencil } from "lucide-react";
 interface RegisterCellProps {
   val: number;
   regAddr: number;
+  /** Optional formatted address string (e.g., "40001" in 1-based mode) */
+  displayAddr?: string;
   regAlias: string | undefined;
   isSelected: boolean;
   borderColor: string | undefined;
@@ -27,6 +29,7 @@ interface RegisterCellProps {
 export default function RegisterCell({
   val,
   regAddr,
+  displayAddr,
   regAlias,
   isSelected,
   borderColor,
@@ -42,14 +45,15 @@ export default function RegisterCell({
   onCancelEdit,
   onEditingValueChange,
 }: RegisterCellProps) {
-  const labelText = regAlias || `Reg ${regAddr}`;
+  const shownAddr = displayAddr ?? String(regAddr);
+  const labelText = regAlias || `Reg ${shownAddr}`;
   const showValue = displayValue !== undefined ? displayValue : String(val);
 
   if (isEditing) {
     return (
       <div className="text-center p-1.5 rounded-instrument-sm border border-app-border bg-app-surface">
         <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-none mb-1 truncate">
-          Reg {regAddr}
+          Reg {shownAddr}
         </div>
         <input
           type="text"
@@ -102,7 +106,7 @@ export default function RegisterCell({
           onStartEdit();
         }}
         className="absolute top-0.5 right-0.5 p-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 z-10"
-        title={`Rename Reg ${regAddr}`}
+        title={`Rename Reg ${shownAddr}`}
       >
         <Pencil className="w-2.5 h-2.5" />
       </button>
@@ -114,9 +118,9 @@ export default function RegisterCell({
         title={
           polling
             ? isSelected
-              ? `Remove Reg ${regAddr} from plot`
-              : `Plot Reg ${regAddr}`
-            : `Hover and click ✏️ to rename`
+              ? `Remove Reg ${shownAddr} from plot`
+              : `Plot Reg ${shownAddr}`
+            : `Hover and click Rename`
         }
       >
         <div

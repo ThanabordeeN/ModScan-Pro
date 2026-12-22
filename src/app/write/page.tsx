@@ -15,6 +15,12 @@ import { useModbus } from "@/context/ModbusContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useProject } from "@/context/ProjectContext";
 import { modbusAPI } from "@/lib/electron-api";
+import {
+  formatModbusAddress,
+  parseAddressForMode,
+  type AddressingMode,
+} from "@/lib/modbus-address";
+import { getWindowItem, setWindowItem } from "@/lib/window-storage";
 
 export default function WritePage() {
   const {
@@ -60,6 +66,12 @@ export default function WritePage() {
   const setSlaveAddress = setSelectedSlaveId;
   const [functionCode, setFunctionCode] = useState<5 | 6 | 15 | 16>(6);
   const [address, setAddress] = useState(0);
+  const [addressMode, setAddressMode] = useState<AddressingMode>(() => {
+    if (typeof window !== "undefined") {
+      return getWindowItem("modscan_address_mode") === "1-based" ? "1-based" : "0-based";
+    }
+    return "0-based";
+  });
   const [timeout, setTimeout] = useState(1000);
 
   // Values for different FCs
@@ -192,16 +204,11 @@ export default function WritePage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex items-center gap-3 mb-8">
-        <div className="p-2 instrument-panel bg-instrument-accent/5 border-instrument-accent/20 text-instrument-accent flex items-center justify-center">
-          <PenLine className="w-6 h-6" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-app-text">
-            {t("write_title")}
-          </h1>
-          <p className="text-sm text-app-muted">{t("write_subtitle")}</p>
-        </div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-app-text">
+          {t("write_title")}
+        </h1>
+        <p className="text-sm text-app-muted mt-0.5">{t("write_subtitle")}</p>
       </div>
 
       {/* Warning */}
@@ -226,7 +233,7 @@ export default function WritePage() {
 
       {/* Scanned Devices Quick Select */}
       {scannedDevices.length > 0 && (
-        <div className="instrument-panel p-4 shadow-sm">
+        <div className="instrument-panel p-4">
           <div className="flex items-center gap-2 mb-3">
             <div className="p-1 instrument-panel bg-instrument-accent/5 border-instrument-accent/20 text-instrument-accent">
               <CheckCircle2 className="w-4 h-4" />
@@ -242,7 +249,7 @@ export default function WritePage() {
                 onClick={() => setSlaveAddress(device.address)}
                 className={`px-3 py-1.5 instrument-input font-mono text-sm transition-all ${
                   slaveAddress === device.address
-                    ? "bg-instrument-accent text-white shadow-sm"
+                    ? "bg-instrument-accent text-white"
                     : "instrument-button"
                 }`}
               >
@@ -307,19 +314,52 @@ export default function WritePage() {
           </div>
 
           <div>
-            <label className="instrument-label mb-2">
-              {functionCode === 5 || functionCode === 15
-                ? t("write_coil_address")
-                : t("write_register_address")}
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="instrument-label">
+                {functionCode === 5 || functionCode === 15
+                  ? t("write_coil_address")
+                  : t("write_register_address")}
+              </label>
+              <div className="inline-flex rounded-instrument-sm border border-app-border overflow-hidden text-[11px]">
+                {(["0-based", "1-based"] as AddressingMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      setAddressMode(mode);
+                      setWindowItem("modscan_address_mode", mode);
+                    }}
+                    className={`px-2 py-0.5 font-mono transition-colors ${
+                      addressMode === mode
+                        ? "bg-instrument-accent text-white"
+                        : "bg-app-surface text-app-muted hover:text-app-text"
+                    }`}
+                  >
+                    {mode === "0-based" ? "0-idx" : "40001"}
+                  </button>
+                ))}
+              </div>
+            </div>
             <input
               type="number"
-              min={0}
-              max={65535}
-              value={address}
-              onChange={(e) => setAddress(Number(e.target.value))}
+              min={addressMode === "1-based" ? 1 : 0}
+              max={65535 + 40001}
+              value={
+                addressMode === "1-based"
+                  ? Number(formatModbusAddress(address, functionCode, "1-based"))
+                  : address
+              }
+              onChange={(e) => {
+                const raw = e.target.value === "" ? 0 : Number(e.target.value);
+                setAddress(parseAddressForMode(raw, functionCode, addressMode));
+              }}
               className="w-full px-3 py-2 instrument-input bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
             />
+            {addressMode === "1-based" && (
+              <p className="text-[11px] font-mono text-app-muted mt-1">
+                Protocol offset: {address}
+              </p>
+            )}
           </div>
 
           <div>

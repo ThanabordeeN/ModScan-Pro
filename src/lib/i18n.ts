@@ -373,15 +373,15 @@ export const i18n = {
     diag_export_error: "ข้อผิดพลาด:",
 
     // Home Page - What's New
-    whats_new_title: "มีอะไรใหม่ใน v1.2.0",
-    whats_new_diag_title: "Register Map & Device Profiles",
-    whats_new_diag_desc: "นำเข้า/ส่งออก Register Map (CSV/JSON) พร้อมคลังโปรไฟล์มิเตอร์ SDM630, PM5000, M4M, DTSU666, APM",
-    whats_new_float_title: "Custom Scaling & Engineering Units",
-    whats_new_float_desc: "กำหนด Scale, Offset และหน่วยวิศวกรรมในแต่ละ Card พร้อมพล็อตกราฟตามค่าที่สเกลแล้ว",
-    whats_new_exception_title: "Commissioning Report",
-    whats_new_exception_desc: "สร้างรายงานส่งมอบงาน HTML/Print PDF และ CSV พร้อมสรุป KPI และช่องลงนามอัตโนมัติ",
-    whats_new_sponsor_title: "Session Snapshots & Comparison",
-    whats_new_sponsor_desc: "บันทึกและเปรียบเทียบ Snapshot ระหว่างวันติดตั้งและวันบำรุงรักษา (PM) พร้อมอัปเดตแบรนด์ NounX Lab",
+    whats_new_title: "มีอะไรใหม่ใน v1.3.0",
+    whats_new_diag_title: "Point-to-Point Excel (.xlsx) & Branded PDF",
+    whats_new_diag_desc: "ส่งออกไฟล์ Excel 4 แท็บสำหรับส่งมอบงาน ใส่โลโก้บริษัทและเลขที่เอกสาร พร้อมดึงค่าที่สเกลจริงจาก Read & Poll",
+    whats_new_float_title: "โหมด 40001 & เทียบ Byte Order 4 แบบ",
+    whats_new_float_desc: "สลับเลข Address แบบ 0-based กับ 1-based (40001) และดูค่า ABCD/CDAB/BADC/DCBA เทียบพร้อมกันได้ทันที",
+    whats_new_exception_title: "Export & Record CSV บนหน้า Read",
+    whats_new_exception_desc: "ส่งออกค่าปัจจุบันพร้อม Scale/Unit เป็น CSV หรือบันทึก Log ต่อเนื่องทุก Polling cycle ลงดิสก์",
+    whats_new_sponsor_title: "Restraint-First UI & Diagnostics",
+    whats_new_sponsor_desc: "จัดเลย์เอาต์หน้า Projects แบบ 3 แท็บ พร้อมเปรียบเทียบ Snapshot ระหว่างติดตั้งและบำรุงรักษา",
   },
   en: {
     // Navigation
@@ -748,15 +748,15 @@ export const i18n = {
     diag_export_error: "Error:",
 
     // Home Page - What's New
-    whats_new_title: "What's New in v1.2.0",
-    whats_new_diag_title: "Register Map & Device Profiles",
-    whats_new_diag_desc: "CSV/JSON register map import/export and built-in profiles for SDM630, PM5000, M4M, DTSU666, and APM",
-    whats_new_float_title: "Custom Scaling & Engineering Units",
-    whats_new_float_desc: "Configure per-card Scale, Offset, and Engineering Units with scaled live trend charts",
-    whats_new_exception_title: "Automated Commissioning Report",
-    whats_new_exception_desc: "Export printable HTML/PDF and CSV handover reports with KPIs and acceptance sign-off",
-    whats_new_sponsor_title: "Session Comparison & NounX Lab",
-    whats_new_sponsor_desc: "Capture & compare baseline vs PM diagnostic snapshots, plus full NounX Lab branding",
+    whats_new_title: "What's New in v1.3.0",
+    whats_new_diag_title: "Point-to-Point Excel (.xlsx) & Branded PDF",
+    whats_new_diag_desc: "4-sheet Excel commissioning workbook, custom company logo/doc number, and live scaled readings in handover reports",
+    whats_new_float_title: "40001 Addressing & 4-Way Byte Order",
+    whats_new_float_desc: "Instant 0-based / 1-based (40001) address toggle on Read & Write plus side-by-side ABCD/CDAB/BADC/DCBA preview",
+    whats_new_exception_title: "Read CSV Snapshot & Continuous Log",
+    whats_new_exception_desc: "Export scaled register snapshots or stream polling cycles directly to CSV on Read & Poll",
+    whats_new_sponsor_title: "Restraint-First UI & Diagnostics",
+    whats_new_sponsor_desc: "3-tab Project workspace layout and baseline vs PM diagnostic snapshot comparison",
   },
 };
 

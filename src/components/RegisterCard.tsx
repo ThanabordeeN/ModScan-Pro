@@ -25,7 +25,13 @@ import { useLanguage } from "@/context/LanguageContext";
 import {
   decodeRegisters,
   FORMAT_REGISTER_COUNT,
+  type ByteOrder,
 } from "@/lib/modbus-decoder";
+import {
+  formatModbusAddress,
+  parseAddressForMode,
+  type AddressingMode,
+} from "@/lib/modbus-address";
 import { getExceptionInfo } from "@/lib/modbus-exceptions";
 import {
   DashboardCard,
@@ -45,6 +51,7 @@ interface RegisterCardProps {
   result: DashboardStatus["results"][string] | undefined;
   polling: boolean;
   isDark: boolean;
+  addressingMode?: AddressingMode;
   selectedRegisters: Set<number>;
   plotData: PlotDataPoint[];
   onRemove: () => void;
@@ -59,6 +66,7 @@ export default function RegisterCard({
   result,
   polling,
   isDark,
+  addressingMode = "0-based",
   selectedRegisters,
   plotData,
   onRemove,
@@ -75,6 +83,7 @@ export default function RegisterCard({
     regKey: string;
   } | null>(null);
   const [editingValue, setEditingValue] = useState("");
+  const [showOrderCompare, setShowOrderCompare] = useState(false);
 
   const decodeFormat = card.decodeFormat || "raw";
   const byteOrder = card.byteOrder || "ABCD";
@@ -268,18 +277,26 @@ export default function RegisterCard({
           <div>
             <label className="text-xs text-slate-500 dark:text-slate-400 font-medium">
               {t("dashboard_start_address")}
+              {addressingMode === "1-based" && (
+                <span className="ml-1 font-mono text-[10px] text-app-muted">(0-idx: {card.registerAddress})</span>
+              )}
             </label>
             <input
               type="number"
-              value={card.registerAddress}
-              onChange={(e) =>
+              value={
+                addressingMode === "1-based"
+                  ? Number(formatModbusAddress(card.registerAddress, card.functionCode, "1-based"))
+                  : card.registerAddress
+              }
+              onChange={(e) => {
+                const raw = e.target.value === "" ? 0 : Number(e.target.value);
                 onUpdate(
                   "registerAddress",
-                  e.target.value === "" ? ("" as unknown as number) : Number(e.target.value),
-                )
-              }
+                  parseAddressForMode(raw, card.functionCode, addressingMode),
+                );
+              }}
               className="w-full mt-1 px-2 py-1 rounded-instrument border border-slate-200 dark:border-slate-600 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-slate-400"
-              min={0}
+              min={addressingMode === "1-based" ? 1 : 0}
             />
           </div>
           <div>
@@ -391,7 +408,12 @@ export default function RegisterCard({
             <Hash className="w-3 h-3" /> {getDeviceDisplayName(card.slaveAddress)}
           </span>
           <span>{FC_LABELS[card.functionCode]}</span>
-          <span>Addr: {card.registerAddress}</span>
+          <span>
+            Addr:{" "}
+            {addressingMode === "1-based"
+              ? `${formatModbusAddress(card.registerAddress, card.functionCode, "1-based")} (${card.registerAddress})`
+              : card.registerAddress}
+          </span>
           <span>Qty: {card.quantity}</span>
           {decodeFormat !== "raw" && (
             <span className="flex items-center gap-1 text-indigo-500 dark:text-indigo-400 font-medium">
@@ -405,6 +427,15 @@ export default function RegisterCard({
               ×{scaleFactor}{scaleOffset !== 0 ? (scaleOffset > 0 ? `+${scaleOffset}` : scaleOffset) : ""}{unit.trim() ? ` ${unit.trim()}` : ""}
             </span>
           )}
+          {regCount > 1 && hasData && result?.data && result.data.length >= regCount && (
+            <button
+              type="button"
+              onClick={() => setShowOrderCompare((prev) => !prev)}
+              className="text-[11px] font-medium text-instrument-accent hover:underline"
+            >
+              {showOrderCompare ? "Hide Orders" : "Compare Orders"}
+            </button>
+          )}
           {result?.latencyMs != null && (
             <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-mono">
               <Gauge className="w-3 h-3" />
@@ -416,6 +447,41 @@ export default function RegisterCard({
               Plotting {selectedRegisters.size} reg(s)
             </span>
           )}
+        </div>
+      )}
+
+      {/* 4-Way Byte Order Comparison Bar (for Float32 / Int32 / UInt32 / Float64) */}
+      {showOrderCompare && regCount > 1 && hasData && result?.data && result.data.length >= regCount && (
+        <div className="px-4 py-2.5 border-b border-app-border bg-[var(--surface-2)]">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[11px] font-medium text-app-muted">
+              Click a byte order matching your device display (Reg {formatModbusAddress(card.registerAddress, card.functionCode, addressingMode)})
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {(["ABCD", "CDAB", "BADC", "DCBA"] as ByteOrder[]).map((bo) => {
+              const sample = result.data!.slice(0, regCount);
+              const dec = decodeRegisters(sample, decodeFormat, bo);
+              const scl = applyScaling(dec.numericValue, decodeFormat, scaleFactor, scaleOffset, unit);
+              const previewVal = scl.display ?? dec.display;
+              const active = byteOrder === bo;
+              return (
+                <button
+                  key={bo}
+                  type="button"
+                  onClick={() => onUpdate("byteOrder", bo)}
+                  className={`px-2 py-1.5 rounded-instrument-sm border text-left transition-colors ${
+                    active
+                      ? "border-instrument-accent bg-instrument-accent/10 text-app-text"
+                      : "border-app-border bg-app-surface text-app-muted hover:text-app-text"
+                  }`}
+                >
+                  <div className="text-[10px] font-mono font-semibold">{bo}</div>
+                  <div className="text-xs font-mono truncate">{previewVal}</div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -470,11 +536,18 @@ export default function RegisterCard({
               const regAlias = registerAliases[regKey];
               const isEditing = editingAlias?.regIndex === cell.regIdx;
 
+              const displayAddr = formatModbusAddress(
+                cell.regAddr,
+                card.functionCode,
+                addressingMode,
+              );
+
               return (
                 <RegisterCell
                   key={cell.regIdx}
                   val={cell.val}
                   regAddr={cell.regAddr}
+                  displayAddr={displayAddr}
                   regAlias={regAlias}
                   isSelected={isSelected}
                   borderColor={borderColor}

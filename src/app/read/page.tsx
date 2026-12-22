@@ -32,6 +32,7 @@ import {
   toLoggerEntries,
   type ReadExportRow,
 } from "@/lib/read-export";
+import type { AddressingMode } from "@/lib/modbus-address";
 
 export default function ReadPage() {
   const {
@@ -84,6 +85,12 @@ export default function ReadPage() {
   const [recordCount, setRecordCount] = useState(0);
   const [recordMode, setRecordMode] = useState<"electron" | "memory" | null>(null);
   const [recordBanner, setRecordBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [addressMode, setAddressMode] = useState<AddressingMode>(() => {
+    if (typeof window !== "undefined") {
+      return getWindowItem("modscan_address_mode") === "1-based" ? "1-based" : "0-based";
+    }
+    return "0-based";
+  });
 
   const statusTimerRef = useRef<NodeJS.Timeout | null>(null);
   const recordBufferRef = useRef<ReadExportRow[]>([]);
@@ -146,6 +153,15 @@ export default function ReadPage() {
         setStatus(currentStatus);
 
         if (currentStatus?.results && Object.keys(currentStatus.results).length > 0) {
+          const snapshotRows = extractReadCardRows(
+            cards,
+            currentStatus.results,
+            registerAliases,
+            deviceAliases,
+          );
+          if (snapshotRows.length > 0) {
+            setWindowItem("modscan_latest_read_rows", JSON.stringify(snapshotRows));
+          }
           if (isRecording) {
             const changedCards = cards.filter((card) => {
               const res = currentStatus.results[card.cardId];
@@ -479,6 +495,27 @@ export default function ReadPage() {
             <span className="text-xs text-slate-400 dark:text-slate-500">ms</span>
           </div>
 
+          <div className="inline-flex rounded-instrument-sm border border-app-border overflow-hidden text-xs">
+            {(["0-based", "1-based"] as AddressingMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => {
+                  setAddressMode(mode);
+                  setWindowItem("modscan_address_mode", mode);
+                }}
+                className={`px-2.5 py-1.5 font-mono transition-colors ${
+                  addressMode === mode
+                    ? "bg-instrument-accent text-white"
+                    : "bg-app-surface text-app-muted hover:text-app-text"
+                }`}
+                title="Toggle Modbus address display between 0-based protocol offset and 1-based Modicon (40001)"
+              >
+                {mode === "0-based" ? "0-based" : "40001"}
+              </button>
+            ))}
+          </div>
+
           <div className="flex-1" />
 
           <button
@@ -585,6 +622,7 @@ export default function ReadPage() {
               result={status?.results?.[card.cardId]}
               polling={polling}
               isDark={isDark}
+              addressingMode={addressMode}
               selectedRegisters={selectedRegisters[card.cardId] || new Set()}
               plotData={plotData[card.cardId] || []}
               onRemove={() => removeCard(card.cardId)}

@@ -2,6 +2,7 @@ import {
   buildCommissioningReportData,
   renderCommissioningReportCsv,
   renderCommissioningReportHtml,
+  buildCommissioningReportXlsx,
 } from "./commissioning-report";
 
 describe("commissioning-report", () => {
@@ -67,5 +68,76 @@ describe("commissioning-report", () => {
     expect(html).toContain("FAILED");
     expect(csv).toContain("Summary,Availability %,66.67%");
     expect(csv).toContain("1,FC03,0,\"Voltage L1 (x0.1V)\",\"2305\"");
+  });
+
+  test("evaluates live P2P scaled values, expected PASS/FAIL rules, custom company branding, and XLSX workbook", () => {
+    const report = buildCommissioningReportData({
+      ...sampleInput,
+      companyName: "ABC Systems Co., Ltd.",
+      documentNumber: "SAT-2026-09",
+      companyLogoDataUrl: "data:image/png;base64,iVBORw0KGgo=",
+      liveReadRows: [
+        {
+          timestamp: "2026-12-22T04:00:00.000Z",
+          cardName: "Main Meter",
+          slaveId: 1,
+          deviceAlias: "Main Power Meter",
+          functionCode: 3,
+          address: 0,
+          registerAlias: "Voltage L1",
+          decodeFormat: "int16",
+          byteOrder: "ABCD",
+          rawValue: 2305,
+          decodedValue: "2305",
+          scaledValue: 230.5,
+          unit: "V",
+          displayValue: "230.5 V",
+        },
+        {
+          timestamp: "2026-12-22T04:00:00.000Z",
+          cardName: "Main Meter",
+          slaveId: 1,
+          deviceAlias: "Main Power Meter",
+          functionCode: 3,
+          address: 2,
+          registerAlias: "Frequency",
+          decodeFormat: "int16",
+          byteOrder: "ABCD",
+          rawValue: 5500,
+          decodedValue: "5500",
+          scaledValue: 55.0,
+          unit: "Hz",
+          displayValue: "55 Hz",
+        },
+      ],
+      expectedRules: {
+        "1-3-0": { min: 210, max: 245, unit: "V" },
+        "1-3-2": { min: 49.5, max: 50.5, unit: "Hz" },
+      },
+    });
+
+    expect(report.p2pRows).toHaveLength(2);
+    expect(report.p2pRows[0]).toMatchObject({
+      modiconAddress: "40001",
+      measuredDisplay: "230.5 V",
+      expectedRange: "210 – 245 V",
+      verdict: "passed",
+    });
+    expect(report.p2pRows[1]).toMatchObject({
+      modiconAddress: "40003",
+      measuredDisplay: "55 Hz",
+      verdict: "failed",
+    });
+
+    const html = renderCommissioningReportHtml(report);
+    expect(html).toContain("ABC Systems Co., Ltd.");
+    expect(html).toContain("SAT-2026-09");
+    expect(html).toContain("data:image/png;base64,iVBORw0KGgo=");
+    expect(html).toContain("230.5 V");
+    expect(html).toContain("PASS");
+
+    const xlsxBytes = buildCommissioningReportXlsx(report);
+    expect(xlsxBytes[0]).toBe(0x50);
+    expect(xlsxBytes[1]).toBe(0x4b);
   });
 });

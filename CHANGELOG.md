@@ -4,6 +4,19 @@ All notable changes to ModScan Pro Community are documented here.
 
 ---
 
+## [v1.3.0] — 2026-12-22
+
+### New Features
+- **Multi-Sheet Excel (`.xlsx`) Point-to-Point Checkout** — Zero-dependency OOXML workbook export with 4 tabs (`Cover & Summary`, `Device Inventory`, `P2P Register Checkout`, `Errors & Write Audit`) populated with live scaled readings
+- **Custom Company Branding & 1-Page Print Layout** — Upload a company logo, set company name and document number, and generate compact A4 HTML/PDF handover reports with scaled engineering values and expected range `PASS / FAIL` verdicts
+- **1-Based (`40001`) Addressing Toggle** — Switch between `0-based` protocol offsets and standard Modicon `1-based` (`00001`/`10001`/`30001`/`40001`) display and input across Read & Poll and Write Data
+- **4-Way Byte-Order Compare** — Side-by-side live decoded preview for `ABCD`, `CDAB`, `BADC`, and `DCBA` right inside `RegisterCard` for multi-register values (`Float32`, `Int32`, `UInt32`, `Float64`)
+
+### Fixes
+- **GitHub Release Publisher** — Fixed `release.yml` authentication to use `GITHUB_TOKEN` for automated Linux, Windows, and macOS release uploads
+
+---
+
 ## [v1.2.0] — 2026-12-22
 
 ### New Features

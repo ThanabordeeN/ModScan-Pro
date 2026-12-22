@@ -4,6 +4,15 @@ All notable changes to ModScan Pro Community are documented here.
 
 ---
 
+## [v1.4.1] — 2026-12-22
+
+### Fixes & Commissioning Reliability
+- **Excel (`.xlsx`) OOXML Content-Type & Styles Fix** — Fixed `/xl/workbook.xml` content type to `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml` and added OOXML `<cellStyles>` definition in `xl/styles.xml` so workbooks open cleanly in Excel, LibreOffice Calc, and `openpyxl`
+- **P2P PASS / FAIL Expected Limits UI** — Added inline `Expected PASS / FAIL Limits` editor and `Auto-Suggest Limits` preset button in Project Management (`modscan_expected_rules`) wired into both UI and Automation API report exports
+- **Missing Data vs Failed Verdict** — Registers with configured threshold rules and no sample data now report `NO DATA` instead of `FAIL`, plus Thai font fallback (`Noto Sans Thai`, `Sarabun`) in printable HTML reports
+
+---
+
 ## [v1.4.0] — 2026-12-22
 
 ### New Features

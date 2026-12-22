@@ -140,4 +140,23 @@ describe("commissioning-report", () => {
     expect(xlsxBytes[0]).toBe(0x50);
     expect(xlsxBytes[1]).toBe(0x4b);
   });
+
+  test("marks unread registers with expected rules as NO DATA rather than FAILED", () => {
+    const report = buildCommissioningReportData({
+      projectName: "Missing Sample Test",
+      connection: { type: "tcp", port: "", baudRate: 9600, dataBits: 8, stopBits: 1, parity: "none", tcpIp: "127.0.0.1", tcpPort: 502 },
+      scannedDevices: [{ address: 1, responseTime: 10 }],
+      deviceAliases: [{ slaveId: 1, alias: "Offline Meter" }],
+      readRanges: [{ id: "r1", slaveAddress: 1, functionCode: 3, registerAddress: 0, quantity: 1 }],
+      registerAliases: { "1-3-0-0": "Voltage L1" },
+      expectedRules: {
+        "1-3-0": { min: 210, max: 245, unit: "V" },
+      },
+    });
+
+    expect(report.p2pRows).toHaveLength(1);
+    expect(report.p2pRows[0].verdict).toBe("no-data");
+    const html = renderCommissioningReportHtml(report);
+    expect(html).toContain("NO DATA");
+  });
 });

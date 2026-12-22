@@ -31,6 +31,8 @@ import {
   renderCommissioningReportHtml,
   renderCommissioningReportCsv,
   buildCommissioningReportXlsx,
+  suggestExpectedRules,
+  type RegisterExpectedRule,
 } from "@/lib/commissioning-report";
 import type { ReadExportRow } from "@/lib/read-export";
 import {
@@ -138,6 +140,23 @@ export default function ProjectsPage() {
   const [companyLogoDataUrl, setCompanyLogoDataUrl] = useState(() =>
     typeof window !== "undefined" ? getWindowItem("modscan_report_logo") || "" : "",
   );
+  const [expectedRules, setExpectedRules] = useState<Record<string, RegisterExpectedRule>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = getWindowItem("modscan_expected_rules");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch { /* ignore */ }
+    return {};
+  });
+  const [newRuleSlave, setNewRuleSlave] = useState(1);
+  const [newRuleFc, setNewRuleFc] = useState<3 | 4>(3);
+  const [newRuleAddr, setNewRuleAddr] = useState(0);
+  const [newRuleMin, setNewRuleMin] = useState("");
+  const [newRuleMax, setNewRuleMax] = useState("");
+  const [newRuleUnit, setNewRuleUnit] = useState("");
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
   const [allProfiles, setAllProfiles] = useState<DeviceProfile[]>(() =>
     getAllAvailableProfiles(),
@@ -494,10 +513,47 @@ export default function ProjectsPage() {
       readRanges,
       readData,
       liveReadRows: getLatestLiveReadRows(),
+      expectedRules,
       registerAliases,
       errors,
       actions,
     });
+  };
+
+  const persistExpectedRules = (next: Record<string, RegisterExpectedRule>) => {
+    setExpectedRules(next);
+    setWindowItem("modscan_expected_rules", JSON.stringify(next));
+  };
+
+  const handleAutoSuggestRules = () => {
+    const live = getLatestLiveReadRows();
+    const suggested = suggestExpectedRules(live, expectedRules);
+    persistExpectedRules(suggested);
+    showMessage(
+      "success",
+      `Loaded ${Object.keys(suggested).length} expected PASS/FAIL threshold rule(s)`,
+    );
+  };
+
+  const handleAddExpectedRule = () => {
+    const min = newRuleMin.trim() !== "" ? Number(newRuleMin) : undefined;
+    const max = newRuleMax.trim() !== "" ? Number(newRuleMax) : undefined;
+    if (min === undefined && max === undefined) {
+      showMessage("error", "Enter at least a Min or Max threshold");
+      return;
+    }
+    const key = `${newRuleSlave}-${newRuleFc}-${newRuleAddr}`;
+    const next = {
+      ...expectedRules,
+      [key]: {
+        ...(Number.isFinite(min) ? { min } : {}),
+        ...(Number.isFinite(max) ? { max } : {}),
+        ...(newRuleUnit.trim() ? { unit: newRuleUnit.trim() } : {}),
+      },
+    };
+    persistExpectedRules(next);
+    setNewRuleMin("");
+    setNewRuleMax("");
   };
 
   const handleExportCommissioningHtml = async (openForPrint = false) => {
@@ -1144,6 +1200,127 @@ export default function ProjectsPage() {
               >
                 Remove Logo
               </button>
+            )}
+          </div>
+
+          <div className="rounded-instrument-sm border border-app-border p-4 bg-[var(--surface-2)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-semibold text-app-text">
+                  Expected PASS / FAIL Limits ({Object.keys(expectedRules).length})
+                </h3>
+                <p className="text-[11px] text-app-muted">
+                  Define min/max tolerances per <code className="font-mono">Slave-FC-Address</code> for P2P PASS/FAIL/NO DATA verdicts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAutoSuggestRules}
+                className="instrument-button text-xs px-2.5 py-1"
+              >
+                Auto-Suggest Limits
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 items-end">
+              <div>
+                <label className="instrument-label text-[10px] mb-1">Slave</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={247}
+                  value={newRuleSlave}
+                  onChange={(e) => setNewRuleSlave(Number(e.target.value) || 1)}
+                  className="instrument-input w-full text-xs"
+                />
+              </div>
+              <div>
+                <label className="instrument-label text-[10px] mb-1">FC</label>
+                <select
+                  value={newRuleFc}
+                  onChange={(e) => setNewRuleFc(Number(e.target.value) === 4 ? 4 : 3)}
+                  className="instrument-input w-full text-xs"
+                >
+                  <option value={3}>FC03</option>
+                  <option value={4}>FC04</option>
+                </select>
+              </div>
+              <div>
+                <label className="instrument-label text-[10px] mb-1">Addr (0-idx)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={newRuleAddr}
+                  onChange={(e) => setNewRuleAddr(Math.max(0, Number(e.target.value) || 0))}
+                  className="instrument-input w-full text-xs"
+                />
+              </div>
+              <div>
+                <label className="instrument-label text-[10px] mb-1">Min</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={newRuleMin}
+                  onChange={(e) => setNewRuleMin(e.target.value)}
+                  placeholder="210"
+                  className="instrument-input w-full text-xs"
+                />
+              </div>
+              <div>
+                <label className="instrument-label text-[10px] mb-1">Max</label>
+                <input
+                  type="number"
+                  step="any"
+                  value={newRuleMax}
+                  onChange={(e) => setNewRuleMax(e.target.value)}
+                  placeholder="245"
+                  className="instrument-input w-full text-xs"
+                />
+              </div>
+              <div>
+                <label className="instrument-label text-[10px] mb-1">Unit</label>
+                <input
+                  type="text"
+                  value={newRuleUnit}
+                  onChange={(e) => setNewRuleUnit(e.target.value)}
+                  placeholder="V / Hz"
+                  className="instrument-input w-full text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleAddExpectedRule}
+                className="instrument-button-primary text-xs px-2.5 py-1.5"
+              >
+                + Rule
+              </button>
+            </div>
+
+            {Object.keys(expectedRules).length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {Object.entries(expectedRules).map(([key, rule]) => (
+                  <span
+                    key={key}
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[6px] bg-app-surface border border-app-border font-mono text-[11px] text-app-text"
+                  >
+                    <span>
+                      {key}: {rule.min ?? "-∞"}..{rule.max ?? "+∞"} {rule.unit || ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = { ...expectedRules };
+                        delete next[key];
+                        persistExpectedRules(next);
+                      }}
+                      className="text-app-muted hover:text-instrument-danger"
+                      aria-label={`Remove rule ${key}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
             )}
           </div>
 

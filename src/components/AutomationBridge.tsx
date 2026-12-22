@@ -531,6 +531,16 @@ export default function AutomationBridge() {
                 actions = actRes.actions || [];
               } catch { /* ignore */ }
             }
+            let storedRules: Record<string, { min?: number; max?: number; unit?: string }> = {};
+            try {
+              const rawRules = getWindowItem("modscan_expected_rules");
+              if (rawRules) storedRules = JSON.parse(rawRules);
+            } catch { /* ignore */ }
+            const expectedRules =
+              (payload.expectedRules && typeof payload.expectedRules === "object"
+                ? (payload.expectedRules as Record<string, { min?: number; max?: number; unit?: string }>)
+                : storedRules);
+
             const report = buildCommissioningReportData({
               projectName:
                 getWindowItem("modscan_report_project") ||
@@ -548,6 +558,7 @@ export default function AutomationBridge() {
               readRanges: ctx.modbus.readRanges,
               readData: ctx.modbus.readData,
               liveReadRows: readStoredLatestRows(),
+              expectedRules,
               registerAliases: ctx.project.registerAliases,
               errors,
               actions,

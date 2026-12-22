@@ -7,7 +7,7 @@ import { buildXlsxWorkbook } from "./xlsx-writer";
 import { parseRegisterKey } from "./register-map";
 
 export type DeviceVerificationStatus = "passed" | "review" | "failed";
-export type P2PVerdict = "passed" | "failed" | "recorded";
+export type P2PVerdict = "passed" | "failed" | "no-data" | "recorded";
 
 export interface CommissioningDeviceRow {
   slaveId: number;
@@ -92,6 +92,48 @@ export interface CommissioningReportData {
   writeActionCount: number;
   recentErrors: OperationalErrorLog[];
   recentActions: ActionLog[];
+}
+
+export function suggestExpectedRules(
+  liveReadRows: ReadExportRow[],
+  existing: Record<string, RegisterExpectedRule> = {},
+): Record<string, RegisterExpectedRule> {
+  const unitDefaults: Record<string, { min: number; max: number }> = {
+    V: { min: 207, max: 253 },
+    Hz: { min: 49.5, max: 50.5 },
+    PF: { min: 0.85, max: 1 },
+    "°C": { min: 15, max: 45 },
+    "%RH": { min: 20, max: 80 },
+    pH: { min: 5.5, max: 8.5 },
+  };
+  const next: Record<string, RegisterExpectedRule> = { ...existing };
+  for (const row of liveReadRows) {
+    const key = `${row.slaveId}-${row.functionCode}-${row.address}`;
+    if (next[key]) continue;
+    const preset = unitDefaults[(row.unit || "").trim()];
+    if (preset) {
+      next[key] = { ...preset, unit: row.unit.trim() };
+    }
+  }
+  return next;
+}
+
+function evaluateRuleVerdict(
+  measuredNum: number | null,
+  rule: RegisterExpectedRule | undefined,
+  unitFallback: string,
+): { verdict: P2PVerdict; expectedRange: string } {
+  if (!rule || (rule.min === undefined && rule.max === undefined)) {
+    return { verdict: "recorded", expectedRange: "—" };
+  }
+  const unitLabel = rule.unit || unitFallback || "";
+  const expectedRange = `${rule.min ?? "-∞"} – ${rule.max ?? "+∞"}${unitLabel ? ` ${unitLabel}` : ""}`;
+  if (measuredNum === null) {
+    return { verdict: "no-data", expectedRange };
+  }
+  const aboveMin = rule.min === undefined || measuredNum >= rule.min;
+  const belowMax = rule.max === undefined || measuredNum <= rule.max;
+  return { verdict: aboveMin && belowMax ? "passed" : "failed", expectedRange };
 }
 
 function sanitizeLogoDataUrl(url?: string): string | null {
@@ -236,20 +278,16 @@ export function buildCommissioningReportData(
     const addrKey = `${reg.slaveId}-${reg.functionCode}-${reg.address}`;
     const live = liveByAddr.get(addrKey);
     const rule = rulesByAddr[addrKey];
-    const measuredNum = live?.scaledValue ?? (reg.latestValue !== "—" && !Number.isNaN(Number(reg.latestValue)) ? Number(reg.latestValue) : null);
-    let verdict: P2PVerdict = "recorded";
-    let expectedRange = "—";
-    if (rule && (rule.min !== undefined || rule.max !== undefined)) {
-      const unitLabel = rule.unit || live?.unit || "";
-      expectedRange = `${rule.min ?? "-∞"} – ${rule.max ?? "+∞"}${unitLabel ? ` ${unitLabel}` : ""}`;
-      if (measuredNum === null) {
-        verdict = "failed";
-      } else {
-        const aboveMin = rule.min === undefined || measuredNum >= rule.min;
-        const belowMax = rule.max === undefined || measuredNum <= rule.max;
-        verdict = aboveMin && belowMax ? "passed" : "failed";
-      }
-    }
+    const measuredNum =
+      live?.scaledValue ??
+      (reg.latestValue !== "—" && !Number.isNaN(Number(reg.latestValue))
+        ? Number(reg.latestValue)
+        : null);
+    const { verdict, expectedRange } = evaluateRuleVerdict(
+      measuredNum,
+      rule,
+      live?.unit || "",
+    );
     p2pMap.set(addrKey, {
       slaveId: reg.slaveId,
       functionCode: reg.functionCode,
@@ -271,19 +309,11 @@ export function buildCommissioningReportData(
     const addrKey = `${live.slaveId}-${live.functionCode}-${live.address}`;
     if (p2pMap.has(addrKey)) continue;
     const rule = rulesByAddr[addrKey];
-    let verdict: P2PVerdict = "recorded";
-    let expectedRange = "—";
-    if (rule && (rule.min !== undefined || rule.max !== undefined)) {
-      const unitLabel = rule.unit || live.unit || "";
-      expectedRange = `${rule.min ?? "-∞"} – ${rule.max ?? "+∞"}${unitLabel ? ` ${unitLabel}` : ""}`;
-      if (live.scaledValue === null) {
-        verdict = "failed";
-      } else {
-        const aboveMin = rule.min === undefined || live.scaledValue >= rule.min;
-        const belowMax = rule.max === undefined || live.scaledValue <= rule.max;
-        verdict = aboveMin && belowMax ? "passed" : "failed";
-      }
-    }
+    const { verdict, expectedRange } = evaluateRuleVerdict(
+      live.scaledValue,
+      rule,
+      live.unit,
+    );
     p2pMap.set(addrKey, {
       slaveId: live.slaveId,
       functionCode: live.functionCode,
@@ -388,6 +418,7 @@ export function renderCommissioningReportHtml(
   const verdictBadge = (verdict: P2PVerdict) => {
     if (verdict === "passed") return `<span class="badge ok">PASS</span>`;
     if (verdict === "failed") return `<span class="badge fail">FAIL</span>`;
+    if (verdict === "no-data") return `<span class="badge warn">NO DATA</span>`;
     return `<span class="badge neutral">RECORDED</span>`;
   };
 
@@ -445,7 +476,7 @@ export function renderCommissioningReportHtml(
   <style>
     @page { size: A4; margin: 10mm 12mm; }
     * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 20px; background: #fff; line-height: 1.4; font-size: 12px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", "Sarabun", "Leelawadee UI", sans-serif; color: #111827; margin: 0; padding: 20px; background: #fff; line-height: 1.4; font-size: 12px; }
     .container { max-width: 960px; margin: 0 auto; }
     header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0891b2; padding-bottom: 12px; margin-bottom: 14px; gap: 16px; }
     .header-left { display: flex; align-items: center; gap: 12px; }

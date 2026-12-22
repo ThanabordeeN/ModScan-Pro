@@ -1,6 +1,6 @@
 {
   "name": "modbus-scanner",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "ModScan Pro Community - Open Source Modbus Scanner and Diagnostic Tool",
   "homepage": "https://modscan.nounxlab.com",
   "author": {

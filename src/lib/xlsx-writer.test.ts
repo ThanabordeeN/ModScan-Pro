@@ -42,6 +42,12 @@ describe("xlsx-writer", () => {
 with zipfile.ZipFile(${JSON.stringify(xlsxPath)}) as z:
   assert z.testzip() is None
   names = z.namelist()
+  assert '[Content_Types].xml' in names
+  ct = z.read('[Content_Types].xml').decode('utf-8')
+  assert 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml' in ct
+  assert 'spreadsheetml.workbook+xml' not in ct
+  st = z.read('xl/styles.xml').decode('utf-8')
+  assert '<cellStyles' in st
   assert 'xl/worksheets/sheet1.xml' in names
   assert 'xl/worksheets/sheet2.xml' in names
   s2 = z.read('xl/worksheets/sheet2.xml').decode('utf-8')

@@ -25,7 +25,7 @@ Thank you for considering a contribution. This document covers everything you ne
 
 By submitting a pull request you agree that your contribution is licensed under **AGPLv3**, the same license as this project.
 
-The **ModScan Community** name, logo, and NounX Lab branding are trademarks of NounX Lab and are **not** covered by AGPLv3. Forks and redistributed versions must use a distinct name and must not imply endorsement by NounX Lab. See [TRADEMARK.md](docs/TRADEMARK.md) for details.
+The **ModScan Community** name, logo, and NanoEdge branding are trademarks of NanoEdge and are **not** covered by AGPLv3. Forks and redistributed versions must use a distinct name and must not imply endorsement by NanoEdge. See [TRADEMARK.md](docs/TRADEMARK.md) for details.
 
 ---
 
@@ -262,4 +262,4 @@ Test files live next to the source file they test (e.g., `window-storage.ts` →
 - Direct `localStorage` access outside `window-storage.ts` (breaks multi-window isolation)
 - PRs that disable or skip existing tests to make CI pass
 - Adding JSX or React components inside Context providers — UI belongs in `src/components/`
-- Rebranding forks as "ModScan" or using NounX Lab branding without permission (see [TRADEMARK.md](docs/TRADEMARK.md))
+- Rebranding forks as "ModScan" or using NanoEdge branding without permission (see [TRADEMARK.md](docs/TRADEMARK.md))

@@ -300,7 +300,7 @@ function createMcpHandler({ actionCatalog, getHealth, getState, dispatchCommand 
     }
 
     if (method === "initialize") {
-      let version = "1.4.3";
+      let version = "1.4.4";
       try {
         const health = await Promise.resolve(getHealth());
         if (health?.version) version = health.version;

@@ -1,9 +1,9 @@
-# AGENT.md — AI Agent Setup, MCP Server & Automation API Guide for ModScan Pro (`v1.4.3`)
+# AGENT.md — AI Agent Setup, MCP Server & Automation API Guide for ModScan Pro (`v1.4.4`)
 
 > Use this guide when an AI agent (Claude Desktop, Claude Code, Codex, Antigravity, Cursor, OpenCode, or an automated script) needs to install, launch, and operate **ModScan Pro Community** over **MCP (Model Context Protocol)** or its local **HTTP + SSE Automation API**.
 
-- **Web Docs:** [https://modscan.nounxlab.com/docs](https://modscan.nounxlab.com/docs)
-- **Raw Agent Guide URL:** [https://modscan.nounxlab.com/agent.md](https://modscan.nounxlab.com/agent.md)
+- **Web Docs:** [https://modscan.nanoedge.app/docs](https://modscan.nanoedge.app/docs)
+- **Raw Agent Guide URL:** [https://modscan.nanoedge.app/agent.md](https://modscan.nanoedge.app/agent.md)
 - **Source Repository:** [https://github.com/ThanabordeeN/ModScan-Pro](https://github.com/ThanabordeeN/ModScan-Pro)
 - **Repo Developer Instructions:** See [`AGENTS.md`](./AGENTS.md) if you are modifying ModScan source code itself.
 
@@ -20,7 +20,7 @@ curl -s http://127.0.0.1:3456/api/automation/health
 Expected response when ready:
 
 ```json
-{"ok":true,"version":"1.4.3","clients":0,"windowCount":1,"authRequired":false,"mcpEndpoint":"/mcp"}
+{"ok":true,"version":"1.4.4","clients":0,"windowCount":1,"authRequired":false,"mcpEndpoint":"/mcp"}
 ```
 
 - If `windowCount >= 1`, skip setup and go straight to **Section 3 (Automation API)**.
@@ -31,7 +31,7 @@ Expected response when ready:
 ## 2. Setup & Launch Instructions
 
 ### Option A — Launch the Installed Desktop App (Recommended for End Users)
-1. Download the installer for your OS from [https://modscan.nounxlab.com/download](https://modscan.nounxlab.com/download) or [GitHub Releases](https://github.com/ThanabordeeN/ModScan-Pro/releases/latest):
+1. Download the installer for your OS from [https://modscan.nanoedge.app/download](https://modscan.nanoedge.app/download) or [GitHub Releases](https://github.com/ThanabordeeN/ModScan-Pro/releases/latest):
    - **Windows:** Installer (`Setup.exe`) or Portable (`.exe`)
    - **macOS (Apple Silicon):** `.dmg`
    - **Linux:** `.AppImage`
@@ -228,7 +228,7 @@ curl -s "$BASE/api/automation/state"
 # 8. Export commissioning handover files to disk
 curl -s -X POST "$BASE/api/v1/project/meta" \
   -H "Content-Type: application/json" \
-  -d '{"projectName":"MDB-1 Handover","companyName":"NounX Lab","documentNumber":"COM-2026-001","customerName":"Factory A","engineerName":"Field Engineer"}'
+  -d '{"projectName":"MDB-1 Handover","companyName":"NanoEdge","documentNumber":"COM-2026-001","customerName":"Factory A","engineerName":"Field Engineer"}'
 
 curl -s -X POST "$BASE/api/v1/project/export-xlsx" \
   -H "Content-Type: application/json" \

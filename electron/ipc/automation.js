@@ -111,7 +111,7 @@ function createAutomationManager({
   windowManager,
   logger,
   apiToken = process.env.MODSCAN_API_TOKEN || process.env.MODSCAN_API_KEY || null,
-  appVersion = '1.4.3',
+  appVersion = '1.4.4',
   port = Number(process.env.MODSCAN_PORT) || 3456,
   storagePath = null,
   getStoragePath = null,

@@ -89,7 +89,7 @@ export default function Home() {
                 {t("home_title")}
               </h1>
               <span className="px-2 py-0.5 rounded-instrument-full text-[11px] font-mono font-medium bg-instrument-accent/10 text-instrument-accent">
-                v1.4.3
+                v1.4.4
               </span>
             </div>
             <p className="text-sm text-app-muted mt-1">
@@ -98,15 +98,15 @@ export default function Home() {
           </div>
         </div>
         <div className="text-xs text-app-muted flex items-center gap-2 shrink-0">
-          <span>NounX Lab</span>
+          <span>NanoEdge</span>
           <span>·</span>
           <a
-            href="https://modscan.nounxlab.com"
+            href="https://modscan.nanoedge.app"
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-app-text transition-colors"
           >
-            modscan.nounxlab.com
+            modscan.nanoedge.app
           </a>
         </div>
       </header>
@@ -146,7 +146,7 @@ export default function Home() {
           <span className="text-xs font-semibold text-app-text tracking-tight">
             {t("whats_new_title")}
           </span>
-          <span className="text-[11px] font-mono text-app-muted">v1.4.3</span>
+          <span className="text-[11px] font-mono text-app-muted">v1.4.4</span>
         </div>
         <div className="divide-y divide-app-border">
           {releaseNotes.map((item) => (

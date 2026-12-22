@@ -53,14 +53,14 @@ export default function RootLayout({
                                 </span>
                               </div>
                               <p className="text-xs text-app-muted">
-                                © {new Date().getFullYear()} NounX Lab ·{" "}
+                                © {new Date().getFullYear()} NanoEdge ·{" "}
                                 <a
-                                  href="https://modscan.nounxlab.com"
+                                  href="https://modscan.nanoedge.app"
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="hover:text-app-text transition-colors"
                                 >
-                                  modscan.nounxlab.com
+                                  modscan.nanoedge.app
                                 </a>
                               </p>
                             </div>

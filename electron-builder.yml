@@ -1,6 +1,6 @@
-appId: com.2edge.modscan-pro
+appId: com.nanoedge.modscan-pro
 productName: ModScan Pro
-copyright: Copyright © 2026 NounX Lab
+copyright: Copyright © 2026 NanoEdge
 
 directories:
   output: dist

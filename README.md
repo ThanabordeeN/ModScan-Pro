@@ -1,16 +1,16 @@
 # ModScan Community
 
-An open-source (AGPLv3) desktop **Industrial Commissioning & Diagnostics Workbench** for Modbus RTU and Modbus TCP — built for field engineers, system integrators, and developers, maintained by **NounX Lab**.
+An open-source (AGPLv3) desktop **Industrial Commissioning & Diagnostics Workbench** for Modbus RTU and Modbus TCP — built for field engineers, system integrators, and developers, maintained by **NanoEdge**.
 
-- **Website & Free Online Tools:** [https://modscan.nounxlab.com](https://modscan.nounxlab.com)
-- **Supported Device Presets:** [https://modscan.nounxlab.com/devices](https://modscan.nounxlab.com/devices)
+- **Website & Free Online Tools:** [https://modscan.nanoedge.app](https://modscan.nanoedge.app)
+- **Supported Device Presets:** [https://modscan.nanoedge.app/devices](https://modscan.nanoedge.app/devices)
 - **Latest Releases (Windows, macOS Apple Silicon, Linux):** [GitHub Releases](https://github.com/ThanabordeeN/ModScan-Pro/releases)
-- **Organization:** [https://nounxlab.com](https://nounxlab.com)
-- **Support / Security:** `support@nounxlab.com` · `security@nounxlab.com`
+- **Organization:** [https://nanoedge.app](https://nanoedge.app)
+- **Support / Security:** `support@nanoedge.app` · `security@nanoedge.app`
 
 ---
 
-## Key Features (`v1.4.3`)
+## Key Features (`v1.4.4`)
 
 - **Device Scanner & Inline Profile Assignment (1–247)** — Discover RS-485 RTU & Modbus TCP nodes, track latency per unit in ms, assign device profiles inline per ID (or batch-apply across all online IDs), and export scan history to CSV.
 - **24 Built-In Presets + Open `.mbmap.json` Importer** — Verified register maps for popular Thailand & international devices: Eastron (`SDM120/230/630`), Schneider (`PM2100/2200`, `PM5000`), CHINT (`DTSU666/DDSU666`), Acrel (`ADW300`, `APM`), ABB (`M4M`, `ACS580/ACH580`), Siemens (`SENTRON PAC3120/3220`), Carlo Gavazzi (`EM24-IS`), Socomec (`DIRIS A-40`), Huawei (`SUN2000`), Sungrow (`SG`), Growatt, Solis, Deye/Sunsynk, Delta (`MS300`), `XY-MD02`, `JXCT Soil 7-in-1 (NPK)`, OEM `4-in-1 Soil`, and Waveshare `8-Ch Relay` — plus importing CC0 `.mbmap.json` files from [`nobrega8/mbmap-library`](https://github.com/nobrega8/mbmap-library).
@@ -49,7 +49,7 @@ npm test
 
 ### AI Agent Setup, MCP Server & API Control
 
-Point your AI agent (Claude Desktop, Claude Code, Codex, Antigravity, Cursor, or automation script) to **[AGENT.md](./AGENT.md)** (also published at [`https://modscan.nounxlab.com/agent.md`](https://modscan.nounxlab.com/agent.md)) for installation steps, **MCP Server** configuration (`http://127.0.0.1:3456/mcp` + `stdio`), **API Key** setup in `/remote`, and all REST/SSE automation actions.
+Point your AI agent (Claude Desktop, Claude Code, Codex, Antigravity, Cursor, or automation script) to **[AGENT.md](./AGENT.md)** (also published at [`https://modscan.nanoedge.app/agent.md`](https://modscan.nanoedge.app/agent.md)) for installation steps, **MCP Server** configuration (`http://127.0.0.1:3456/mcp` + `stdio`), **API Key** setup in `/remote`, and all REST/SSE automation actions.
 
 ### Build Installers
 
@@ -74,7 +74,7 @@ npm run electron:build
 ## Safety, Security & License
 
 - **Safety:** Modbus writes alter live industrial equipment state. See [SAFETY.md](./SAFETY.md).
-- **Security:** See [SECURITY.md](./SECURITY.md) or email `security@nounxlab.com`.
+- **Security:** See [SECURITY.md](./SECURITY.md) or email `security@nanoedge.app`.
 - **License:** **AGPL-3.0-only** ([LICENSE](./LICENSE)). See [EDITION.md](./EDITION.md) and [COMMERCIAL.md](./docs/COMMERCIAL.md) for commercial licensing & trademark terms ([TRADEMARK.md](./docs/TRADEMARK.md)).
 
-Copyright © 2026 NounX Lab / Thanabordee N.
+Copyright © 2026 NanoEdge / Thanabordee N.

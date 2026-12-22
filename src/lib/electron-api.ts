@@ -867,7 +867,11 @@ export const automationAPI = {
   }> {
     const api = getElectronAPI();
     if (api?.automation?.getAuthConfig) {
-      return api.automation.getAuthConfig();
+      try {
+        return await api.automation.getAuthConfig();
+      } catch {
+        /* Fallback when main process predates auth IPC handler */
+      }
     }
     return {
       authRequired: false,
@@ -881,14 +885,22 @@ export const automationAPI = {
   async generateApiKey() {
     const api = getElectronAPI();
     if (api?.automation?.generateApiKey) {
-      return api.automation.generateApiKey();
+      try {
+        return await api.automation.generateApiKey();
+      } catch {
+        /* Fallback when main process predates auth IPC handler */
+      }
     }
     return this.getAuthConfig();
   },
   async clearApiKey() {
     const api = getElectronAPI();
     if (api?.automation?.clearApiKey) {
-      return api.automation.clearApiKey();
+      try {
+        return await api.automation.clearApiKey();
+      } catch {
+        /* Fallback when main process predates auth IPC handler */
+      }
     }
     return this.getAuthConfig();
   },

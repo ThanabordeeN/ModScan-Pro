@@ -4,6 +4,14 @@ All notable changes to ModScan Pro Community are documented here.
 
 ---
 
+## [v1.4.4] — 2026-12-22
+
+### Brand & Reliability
+- **NanoEdge Rebrand (`nanoedge.app`)** — Updated app branding, `electron-builder` `appId` (`com.nanoedge.modscan-pro`), commissioning report defaults, documentation, and support/security channels (`support@nanoedge.app`, `security@nanoedge.app`, `https://modscan.nanoedge.app`)
+- **Automation Auth IPC Fallback** — Added safe `try/catch` fallbacks in `automationAPI.getAuthConfig`, `generateApiKey`, and `clearApiKey` when the preload/main process predates the auth IPC handler
+
+---
+
 ## [v1.4.3] — 2026-12-22
 
 ### New Features
@@ -72,7 +80,7 @@ All notable changes to ModScan Pro Community are documented here.
 - **Restraint-First UI Refresh** — Refined typography, hairline borders, 3-tab Project Management layout, and compact sidebar controls while preserving brand palette
 
 ### Brand & Fixes
-- **NounX Lab Rebrand** — Migrated branding, legal docs, and contact channels (`support@nounxlab.com`, `security@nounxlab.com`, `modscan.nounxlab.com`)
+- **NanoEdge Rebrand** — Migrated branding, legal docs, and contact channels (`support@nanoedge.app`, `security@nanoedge.app`, `modscan.nanoedge.app`)
 - **Home Route Fix** — Replaced broken `/dashboard` link on home page with `/topology` and `/diagnostics`
 
 ---

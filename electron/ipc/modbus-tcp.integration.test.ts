@@ -300,7 +300,7 @@ describe('Modbus TCP Simulator End-to-End Integration', () => {
     const scanBaseline = await ModbusService.scan({ ...tcpConn(), startAddress: 1, endAddress: 2, timeout: 300 });
     const report = buildCommissioningReportData({
       projectName: 'Simulated Plant Audit',
-      customerName: 'NounX Test Site',
+      customerName: 'NanoEdge Test Site',
       engineerName: 'QA Runner',
       connection: { type: 'tcp', port: '', baudRate: 9600, dataBits: 8, stopBits: 1, parity: 'none', tcpIp: '127.0.0.1', tcpPort: simPort },
       scannedDevices: scanBaseline.devices,

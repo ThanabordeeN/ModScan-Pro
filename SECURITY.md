@@ -5,7 +5,7 @@
 If you discover a security vulnerability in ModScan, please report it privately rather than
 opening a public GitHub issue.
 
-**Contact:** security@nounxlab.com
+**Contact:** security@nanoedge.app
 
 Please include:
 

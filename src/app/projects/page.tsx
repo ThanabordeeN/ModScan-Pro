@@ -1570,7 +1570,7 @@ export default function ProjectsPage() {
                       setCompanyName(e.target.value);
                       setWindowItem("modscan_report_company", e.target.value);
                     }}
-                    placeholder="NounX Lab Engineering"
+                    placeholder="NanoEdge Engineering"
                     className="w-full h-9 px-3 text-sm instrument-input"
                   />
                 </div>

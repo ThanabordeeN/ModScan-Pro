@@ -75,14 +75,14 @@ describe("ModScan MCP Server & API Key Auth", () => {
     const dispatchMock = jest.fn().mockResolvedValue({ cardsCount: 4 });
     const mcp = createMcpHandler({
       actionCatalog: ACTION_CATALOG,
-      getHealth: () => ({ ok: true, version: "1.4.3", windowCount: 1, authRequired: false }),
+      getHealth: () => ({ ok: true, version: "1.4.4", windowCount: 1, authRequired: false }),
       getState: () => ({ ok: true, state: { route: "/read", selectedSlaveId: 1 } }),
       dispatchCommand: dispatchMock,
     });
 
     const initReply = await mcp.handleMessage({ jsonrpc: "2.0", id: 1, method: "initialize" });
     expect(initReply.result.serverInfo.name).toBe("modscan-pro-mcp");
-    expect(initReply.result.serverInfo.version).toBe("1.4.3");
+    expect(initReply.result.serverInfo.version).toBe("1.4.4");
 
     const notifReply = await mcp.handleMessage({ jsonrpc: "2.0", method: "notifications/initialized" });
     expect(notifReply).toBeNull();
@@ -139,7 +139,7 @@ describe("ModScan MCP Server & API Key Auth", () => {
 
     try {
       const windowManager = new Map();
-      const mgr = createAutomationManager({ windowManager, apiToken: null, storagePath, appVersion: "1.4.3" });
+      const mgr = createAutomationManager({ windowManager, apiToken: null, storagePath, appVersion: "1.4.4" });
 
       expect(mgr.getAuthConfig().authRequired).toBe(false);
 
@@ -148,7 +148,7 @@ describe("ModScan MCP Server & API Key Auth", () => {
       expect(generated.apiKey).toMatch(/^ms_[a-f0-9]{40}$/);
 
       // Re-instantiating from same storagePath keeps the persisted key active
-      const mgrReloaded = createAutomationManager({ windowManager, apiToken: null, storagePath, appVersion: "1.4.3" });
+      const mgrReloaded = createAutomationManager({ windowManager, apiToken: null, storagePath, appVersion: "1.4.4" });
       expect(mgrReloaded.getAuthConfig().apiKey).toBe(generated.apiKey);
 
       // Unauthenticated /mcp rejected with 401

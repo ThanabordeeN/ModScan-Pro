@@ -75,7 +75,15 @@ export default function RootLayout({
                               </div>
                               <p className="text-xs text-app-muted text-center md:text-right">
                                 Open Source Edition <br className="md:hidden" />
-                                © {new Date().getFullYear()} 2edge.co
+                                © {new Date().getFullYear()} NounX Lab ·{" "}
+                                <a
+                                  href="https://modscan.nounxlab.com"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="hover:text-app-text transition-colors underline decoration-app-border"
+                                >
+                                  modscan.nounxlab.com
+                                </a>
                               </p>
                             </div>
                           </div>

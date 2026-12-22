@@ -2,9 +2,10 @@
   "name": "modbus-scanner",
   "version": "1.1.0",
   "description": "ModScan Pro Community - Open Source Modbus Scanner and Diagnostic Tool",
+  "homepage": "https://modscan.nounxlab.com",
   "author": {
-    "name": "2Edge",
-    "email": "thanabordee.n@2edge.co"
+    "name": "NounX Lab",
+    "email": "support@nounxlab.com"
   },
   "private": true,
   "license": "AGPL-3.0-only",

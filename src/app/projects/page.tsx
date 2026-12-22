@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   FolderOpen,
   Upload,
@@ -12,12 +12,43 @@ import {
   Tag,
   Download,
   AppWindow,
+  FileSpreadsheet,
+  FileText,
+  Printer,
+  Cpu,
 } from "lucide-react";
 import { useProject } from "@/context/ProjectContext";
 import { useModbus } from "@/context/ModbusContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { windowAPI, isElectron } from "@/lib/electron-api";
+import { windowAPI, diagnosticAPI, isElectron } from "@/lib/electron-api";
 import { getWindowItem, setWindowItem } from "@/lib/window-storage";
+import {
+  exportRegisterMapCsv,
+  importRegisterMapCsv,
+  exportRegisterMapJson,
+  importRegisterMapJson,
+} from "@/lib/register-map";
+import type { OperationalErrorLog, ActionLog } from "@/types/diagnostic";
+import {
+  buildCommissioningReportData,
+  renderCommissioningReportHtml,
+  renderCommissioningReportCsv,
+} from "@/lib/commissioning-report";
+import {
+  DEVICE_PROFILES,
+  getDeviceProfileById,
+  buildWorkspaceFromProfile,
+} from "@/lib/device-profiles";
+
+function downloadTextFile(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 
 export default function ProjectsPage() {
   const { t } = useLanguage();
@@ -28,6 +59,7 @@ export default function ProjectsPage() {
     setAlias,
     removeAlias,
     registerAliases,
+    setRegisterAliases,
     saveProject,
     loadProject,
     loadProjectFromPath,
@@ -71,6 +103,12 @@ export default function ProjectsPage() {
   const [newAliasName, setNewAliasName] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [engineerName, setEngineerName] = useState("");
+  const [isGeneratingReport, setIsGeneratingReport] = useState(false);
+  const [selectedProfileId, setSelectedProfileId] = useState(DEVICE_PROFILES[0].id);
+  const [profileSlaveId, setProfileSlaveId] = useState(1);
+  const registerFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Load current project values into form
   useEffect(() => {
@@ -231,6 +269,143 @@ export default function ProjectsPage() {
     const existing = deviceAliases.find((d) => d.slaveId === address);
     if (!existing) {
       setAlias(address, "");
+    }
+  };
+
+  const selectedProfile = getDeviceProfileById(selectedProfileId) || DEVICE_PROFILES[0];
+
+  const handleApplyProfile = () => {
+    const built = buildWorkspaceFromProfile(selectedProfile, profileSlaveId);
+    setAlias(
+      built.deviceAlias.slaveId,
+      built.deviceAlias.alias,
+      built.deviceAlias.description,
+      built.deviceAlias.remark,
+    );
+    const existingIds = new Set(readRanges.map((r) => r.id));
+    const mergedRanges = [
+      ...readRanges,
+      ...built.readRanges.filter((r) => !existingIds.has(r.id)),
+    ];
+    setReadRanges(mergedRanges);
+    setRegisterAliases({ ...registerAliases, ...built.registerAliases });
+    showMessage(
+      "success",
+      `Applied ${selectedProfile.manufacturer} ${selectedProfile.model} to Slave ID ${profileSlaveId}`,
+    );
+  };
+
+  const registerAliasCount = Object.values(registerAliases).filter(
+    (v) => v.trim().length > 0,
+  ).length;
+
+  const handleExportRegisterCsv = () => {
+    const csv = exportRegisterMapCsv(registerAliases, deviceAliases);
+    const slug = (projectName.trim() || "modscan-registers").toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
+    downloadTextFile(`${slug}-register-map.csv`, csv, "text/csv;charset=utf-8;");
+    showMessage("success", `Exported ${registerAliasCount} register aliases (CSV)`);
+  };
+
+  const handleExportRegisterJson = () => {
+    const json = exportRegisterMapJson(registerAliases, deviceAliases);
+    const slug = (projectName.trim() || "modscan-registers").toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
+    downloadTextFile(`${slug}-register-map.json`, json, "application/json;charset=utf-8;");
+    showMessage("success", `Exported ${registerAliasCount} register aliases (JSON)`);
+  };
+
+  const handleImportRegisterFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    try {
+      const content = await file.text();
+      const result = file.name.toLowerCase().endsWith(".json")
+        ? importRegisterMapJson(content)
+        : importRegisterMapCsv(content);
+
+      if (result.importedCount === 0) {
+        showMessage("error", "No valid register aliases found in file");
+        return;
+      }
+
+      setRegisterAliases({ ...registerAliases, ...result.aliases });
+      showMessage(
+        "success",
+        `Imported ${result.importedCount} register aliases${result.skippedCount > 0 ? ` (${result.skippedCount} skipped)` : ""}`,
+      );
+    } catch {
+      showMessage("error", "Failed to read register map file");
+    }
+  };
+
+  const buildReport = async () => {
+    let errors: OperationalErrorLog[] = [];
+    let actions: ActionLog[] = [];
+    if (isElectron()) {
+      try {
+        const [errRes, actRes] = await Promise.all([
+          diagnosticAPI.getErrors(),
+          diagnosticAPI.getActions(),
+        ]);
+        errors = errRes.errors || [];
+        actions = actRes.actions || [];
+      } catch {
+        // Proceed with workspace data if diagnostic IPC is unavailable
+      }
+    }
+
+    return buildCommissioningReportData({
+      projectName: projectName.trim() || currentProject?.name || "Modbus Field Commissioning",
+      customerName,
+      engineerName,
+      notes: projectNotes,
+      connection,
+      scannedDevices,
+      deviceAliases,
+      readRanges,
+      readData,
+      registerAliases,
+      errors,
+      actions,
+    });
+  };
+
+  const handleExportCommissioningHtml = async (openForPrint = false) => {
+    setIsGeneratingReport(true);
+    try {
+      const report = await buildReport();
+      const html = renderCommissioningReportHtml(report);
+      if (openForPrint) {
+        const win = window.open("", "_blank");
+        if (win) {
+          win.document.open();
+          win.document.write(html);
+          win.document.close();
+          win.focus();
+          win.print();
+          showMessage("success", "Opened printable commissioning report");
+          return;
+        }
+      }
+      const slug = report.projectName.toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
+      downloadTextFile(`${slug}-commissioning-report.html`, html, "text/html;charset=utf-8;");
+      showMessage("success", "Exported commissioning report (HTML)");
+    } finally {
+      setIsGeneratingReport(false);
+    }
+  };
+
+  const handleExportCommissioningCsv = async () => {
+    setIsGeneratingReport(true);
+    try {
+      const report = await buildReport();
+      const csv = renderCommissioningReportCsv(report);
+      const slug = report.projectName.toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
+      downloadTextFile(`${slug}-commissioning-report.csv`, csv, "text/csv;charset=utf-8;");
+      showMessage("success", "Exported commissioning report (CSV)");
+    } finally {
+      setIsGeneratingReport(false);
     }
   };
 
@@ -515,6 +690,189 @@ export default function ProjectsPage() {
             {t("project_no_devices")}
           </p>
         )}
+      </div>
+
+      {/* Device Profile Library */}
+      <div className="instrument-panel p-6">
+        <div className="mb-4">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <Cpu className="w-5 h-5 instrument-accent dark:instrument-accent" />
+            Device Profile Library
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Apply pre-configured Modbus register maps for industrial energy meters and analyzers directly to a Slave ID.
+          </p>
+        </div>
+
+        <div className="flex flex-col md:flex-row items-end gap-3 mb-4">
+          <div className="flex-1 w-full">
+            <label className="instrument-label mb-1">Device Profile</label>
+            <select
+              value={selectedProfileId}
+              onChange={(e) => setSelectedProfileId(e.target.value)}
+              className="instrument-input w-full"
+            >
+              {DEVICE_PROFILES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.manufacturer} {p.model} — {p.category} ({p.verificationStatus})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="w-full md:w-28">
+            <label className="instrument-label mb-1">Slave ID</label>
+            <input
+              type="number"
+              min={1}
+              max={247}
+              value={profileSlaveId}
+              onChange={(e) =>
+                setProfileSlaveId(Math.min(247, Math.max(1, Number(e.target.value))))
+              }
+              className="instrument-input w-full"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={handleApplyProfile}
+            className="instrument-button-primary flex items-center gap-2 px-4 py-2 text-sm whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" />
+            Apply Profile
+          </button>
+        </div>
+
+        <div className="text-xs text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-instrument p-3 bg-slate-50 dark:bg-slate-800/40">
+          <div className="font-medium text-slate-700 dark:text-slate-200 mb-1">
+            {selectedProfile.manualReference} · Default: {selectedProfile.defaultBaudRate} bps / {selectedProfile.defaultParity}
+          </div>
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {selectedProfile.registers.map((r) => (
+              <span
+                key={`${r.functionCode}-${r.address}`}
+                className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px]"
+              >
+                FC0{r.functionCode} @{r.address}: {r.name} ({r.unit})
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Register Map Import / Export */}
+      <div className="instrument-panel p-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 instrument-accent dark:instrument-accent" />
+              Register Map Import / Export
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {registerAliasCount} register {registerAliasCount === 1 ? "alias" : "aliases"} defined in current workspace. Supports CSV (slaveId,fc,address,alias) and JSON.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={registerFileInputRef}
+              type="file"
+              accept=".csv,.json,text/csv,application/json"
+              onChange={handleImportRegisterFile}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => registerFileInputRef.current?.click()}
+              className="instrument-button flex items-center gap-1.5 px-3 py-1.5 text-sm"
+            >
+              <Upload className="w-4 h-4" />
+              Import CSV / JSON
+            </button>
+            <button
+              type="button"
+              onClick={handleExportRegisterCsv}
+              disabled={registerAliasCount === 0}
+              className="instrument-button flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleExportRegisterJson}
+              disabled={registerAliasCount === 0}
+              className="instrument-button flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              Export JSON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Commissioning Report Generator */}
+      <div className="instrument-panel p-6">
+        <div className="mb-4">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <FileText className="w-5 h-5 instrument-accent dark:instrument-accent" />
+            Commissioning Report
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Generate a handover report from scanned devices ({scannedDevices.length}), device aliases ({deviceAliases.length}), register labels ({registerAliasCount}), and diagnostic logs.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label className="instrument-label mb-2">Customer / Site</label>
+            <input
+              type="text"
+              value={customerName}
+              onChange={(e) => setCustomerName(e.target.value)}
+              placeholder="e.g. ABC Manufacturing"
+              className="instrument-input w-full"
+            />
+          </div>
+          <div>
+            <label className="instrument-label mb-2">Field Engineer</label>
+            <input
+              type="text"
+              value={engineerName}
+              onChange={(e) => setEngineerName(e.target.value)}
+              placeholder="e.g. Thanabordee N."
+              className="instrument-input w-full"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => handleExportCommissioningHtml(true)}
+            disabled={isGeneratingReport}
+            className="instrument-button-primary flex items-center gap-2 px-4 py-2 text-sm shadow-sm disabled:opacity-50"
+          >
+            <Printer className="w-4 h-4" />
+            Print / Save PDF
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExportCommissioningHtml(false)}
+            disabled={isGeneratingReport}
+            className="instrument-button flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />
+            Export HTML Report
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCommissioningCsv}
+            disabled={isGeneratingReport}
+            className="instrument-button flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            Export CSV Summary
+          </button>
+        </div>
       </div>
 
       {/* Recent Projects */}

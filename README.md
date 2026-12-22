@@ -1,6 +1,11 @@
 # ModScan Community
 
-An open-source desktop Modbus RTU/TCP scanner, reader, writer, topology mapper, and diagnostic utility for technicians, system integrators, automation engineers, and developers.
+An open-source desktop Modbus RTU/TCP scanner, reader, writer, topology mapper, and diagnostic utility for technicians, system integrators, automation engineers, and developers — maintained by **NounX Lab**.
+
+- **Website:** [https://modscan.nounxlab.com](https://modscan.nounxlab.com)
+- **Organization:** [https://nounxlab.com](https://nounxlab.com)
+- **Support:** [support@nounxlab.com](mailto:support@nounxlab.com)
+- **Security:** [security@nounxlab.com](mailto:security@nounxlab.com)
 
 ## Features
 
@@ -78,6 +83,6 @@ You may use, study, modify, and redistribute this software under the terms of th
 
 See [LICENSE](./LICENSE) for the full license text.
 
-The **ModScan** name and **2edge** branding are trademarks and are not covered by AGPLv3. See [TRADEMARK.md](./TRADEMARK.md).
+The **ModScan** name and **NounX Lab** branding are trademarks and are not covered by AGPLv3. See [TRADEMARK.md](./docs/TRADEMARK.md).
 
-Copyright © 2026 2edge / Thanabordee N.
+Copyright © 2026 NounX Lab / Thanabordee N.

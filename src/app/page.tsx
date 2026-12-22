@@ -8,7 +8,8 @@ import {
   ArrowRight,
   Zap,
   PenLine,
-  LayoutGrid,
+  Network,
+  Activity,
   Sparkles,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -26,20 +27,21 @@ export default function Home() {
       tags: ["FC01-04", "FC05-06", "Real-time"],
     },
     {
-      href: "/dashboard",
-      icon: LayoutGrid,
-      title: t("nav_dashboard"),
-      description: t("dashboard_subtitle"),
-      color: "violet",
-      tags: ["Multi-Device", "Card View", "Sequential Polling"],
-    },
-    {
       href: "/scan",
       icon: Search,
       title: t("nav_scan"),
       description: t("home_scan_desc"),
       color: "cyan",
       tags: ["Discovery"],
+    },
+    {
+      href: "/topology",
+      icon: Network,
+      title: t("nav_topology"),
+      description:
+        "Visualize discovered devices, latency, and bus health in an interactive network map.",
+      color: "violet",
+      tags: ["Topology", "Latency", "Health"],
     },
     {
       href: "/change-address",
@@ -57,6 +59,15 @@ export default function Home() {
         "Access and control your Modbus devices remotely via secure tunnel.",
       color: "purple",
       tags: ["Remote"],
+    },
+    {
+      href: "/diagnostics",
+      icon: Activity,
+      title: t("nav_diagnostics"),
+      description:
+        "Inspect structured error logs, write audit trails, and export diagnostic bundles.",
+      color: "rose",
+      tags: ["Logs", "Audit", "Export"],
     },
   ];
 
@@ -81,7 +92,16 @@ export default function Home() {
           real-time monitoring and control.
         </p>
         <div className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-instrument-full bg-app-muted/10 text-xs font-medium text-app-muted">
-          <span>2edge.co</span>
+          <span>NounX Lab</span>
+          <span>·</span>
+          <a
+            href="https://modscan.nounxlab.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-app-text transition-colors"
+          >
+            modscan.nounxlab.com
+          </a>
         </div>
       </div>
 

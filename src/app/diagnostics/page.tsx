@@ -12,10 +12,20 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  GitCompare,
+  Camera,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useModbus } from "@/context/ModbusContext";
+import { useProject } from "@/context/ProjectContext";
 import type { TranslationKey } from "@/lib/i18n";
 import { diagnosticAPI, isElectron } from "@/lib/electron-api";
+import { getWindowItem, setWindowItem } from "@/lib/window-storage";
+import {
+  captureDiagnosticSnapshot,
+  compareSessionSnapshots,
+  type DiagnosticSnapshot,
+} from "@/lib/session-recorder";
 import type {
   OperationalErrorLog,
   ActionLog,
@@ -36,7 +46,7 @@ const RISK_COLOR: Record<string, string> = {
   high: "text-red-500",
 };
 
-type Tab = "errors" | "actions" | "feedback" | "info";
+type Tab = "errors" | "actions" | "snapshots" | "feedback" | "info";
 
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -143,6 +153,8 @@ function ActionRow({
 
 export default function DiagnosticsPage() {
   const { t } = useLanguage();
+  const { scannedDevices } = useModbus();
+  const { deviceAliases } = useProject();
 
   const [tab, setTab] = useState<Tab>("errors");
   const [errors, setErrors] = useState<OperationalErrorLog[]>([]);
@@ -151,6 +163,21 @@ export default function DiagnosticsPage() {
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
+
+  const [snapshots, setSnapshots] = useState<DiagnosticSnapshot[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = getWindowItem("modscan_diag_snapshots");
+        return saved ? JSON.parse(saved) : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  });
+  const [snapshotLabel, setSnapshotLabel] = useState("");
+  const [baselineId, setBaselineId] = useState("");
+  const [currentId, setCurrentId] = useState("");
 
   const [feedbackCategory, setFeedbackCategory] =
     useState<FeedbackCategory>("bug");
@@ -213,6 +240,36 @@ export default function DiagnosticsPage() {
     setActions([]);
   }
 
+  function persistSnapshots(next: DiagnosticSnapshot[]) {
+    setSnapshots(next);
+    setWindowItem("modscan_diag_snapshots", JSON.stringify(next));
+  }
+
+  function handleCaptureSnapshot() {
+    const snap = captureDiagnosticSnapshot({
+      label: snapshotLabel || `Snapshot #${snapshots.length + 1}`,
+      scannedDevices,
+      deviceAliases,
+      errors,
+    });
+    const next = [snap, ...snapshots].slice(0, 20);
+    persistSnapshots(next);
+    setSnapshotLabel("");
+    if (!baselineId && next.length >= 2) {
+      setBaselineId(next[1].id);
+      setCurrentId(next[0].id);
+    } else if (!currentId) {
+      setCurrentId(snap.id);
+    }
+  }
+
+  const baselineSnap = snapshots.find((s) => s.id === baselineId) || snapshots[1] || null;
+  const currentSnap = snapshots.find((s) => s.id === currentId) || snapshots[0] || null;
+  const comparison =
+    baselineSnap && currentSnap && baselineSnap.id !== currentSnap.id
+      ? compareSessionSnapshots(baselineSnap, currentSnap)
+      : null;
+
   async function handleSubmitFeedback(e: React.FormEvent) {
     e.preventDefault();
     if (!feedbackMessage.trim()) return;
@@ -243,11 +300,12 @@ export default function DiagnosticsPage() {
     { value: "other", labelKey: "diag_feedback_cat_other" },
   ];
 
-  const tabs: { id: Tab; labelKey: TranslationKey; icon: React.ElementType; count?: number }[] = [
-    { id: "errors", labelKey: "diag_tab_errors", icon: AlertTriangle, count: errors.length },
-    { id: "actions", labelKey: "diag_tab_actions", icon: ClipboardList, count: actions.length },
-    { id: "feedback", labelKey: "diag_tab_feedback", icon: MessageSquare },
-    { id: "info", labelKey: "diag_tab_info", icon: Info },
+  const tabs: { id: Tab; label: string; icon: React.ElementType; count?: number }[] = [
+    { id: "errors", label: t("diag_tab_errors"), icon: AlertTriangle, count: errors.length },
+    { id: "actions", label: t("diag_tab_actions"), icon: ClipboardList, count: actions.length },
+    { id: "snapshots", label: "Snapshots", icon: GitCompare, count: snapshots.length },
+    { id: "feedback", label: t("diag_tab_feedback"), icon: MessageSquare },
+    { id: "info", label: t("diag_tab_info"), icon: Info },
   ];
 
   const infoRows: { labelKey: TranslationKey; value: string }[] = appInfo
@@ -317,7 +375,7 @@ export default function DiagnosticsPage() {
               }`}
             >
               <Icon className="w-4 h-4" />
-              {t(tab_item.labelKey)}
+              {tab_item.label}
               {tab_item.count !== undefined && tab_item.count > 0 && (
                 <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-slate-100 dark:bg-slate-700 text-app-muted">
                   {tab_item.count}
@@ -398,6 +456,133 @@ export default function DiagnosticsPage() {
               </div>
               {actions.map((a) => (
                 <ActionRow key={a.id} entry={a} t={t} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Session Snapshots & Comparison */}
+      {tab === "snapshots" && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row gap-3 items-end p-4 border border-app-border rounded-instrument-sm bg-app-surface">
+            <div className="flex-1 w-full">
+              <label className="block text-xs font-medium text-app-muted mb-1">
+                Snapshot Label
+              </label>
+              <input
+                type="text"
+                value={snapshotLabel}
+                onChange={(e) => setSnapshotLabel(e.target.value)}
+                placeholder="e.g. Initial Commissioning / PM Check 2026"
+                className="w-full px-3 py-2 rounded-instrument-sm border border-app-border bg-app-bg text-sm text-app-text"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleCaptureSnapshot}
+              className="flex items-center gap-2 px-4 py-2 rounded-instrument-sm bg-app-text text-app-surface text-sm font-medium hover:opacity-90"
+            >
+              <Camera className="w-4 h-4" />
+              Capture Snapshot
+            </button>
+          </div>
+
+          {snapshots.length >= 2 && (
+            <div className="p-4 border border-app-border rounded-instrument-sm bg-app-surface space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-app-muted mb-1">Baseline</label>
+                  <select
+                    value={baselineSnap?.id || ""}
+                    onChange={(e) => setBaselineId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-instrument-sm border border-app-border bg-app-bg text-sm text-app-text"
+                  >
+                    {snapshots.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label} ({new Date(s.capturedAt).toLocaleString()})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-app-muted mb-1">Current</label>
+                  <select
+                    value={currentSnap?.id || ""}
+                    onChange={(e) => setCurrentId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-instrument-sm border border-app-border bg-app-bg text-sm text-app-text"
+                  >
+                    {snapshots.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label} ({new Date(s.capturedAt).toLocaleString()})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {comparison && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                    <div className="p-3 border border-app-border rounded-instrument-sm">
+                      <div className="text-xs text-app-muted">Online Delta</div>
+                      <div className="font-mono font-bold text-app-text">
+                        {comparison.onlineCountDelta >= 0 ? `+${comparison.onlineCountDelta}` : comparison.onlineCountDelta}
+                      </div>
+                    </div>
+                    <div className="p-3 border border-app-border rounded-instrument-sm">
+                      <div className="text-xs text-app-muted">Latency Delta</div>
+                      <div className="font-mono font-bold text-app-text">
+                        {comparison.averageLatencyDeltaMs !== null
+                          ? `${comparison.averageLatencyDeltaMs >= 0 ? "+" : ""}${comparison.averageLatencyDeltaMs} ms`
+                          : "—"}
+                      </div>
+                    </div>
+                    <div className="p-3 border border-app-border rounded-instrument-sm">
+                      <div className="text-xs text-app-muted">Timeout Rate Delta</div>
+                      <div className="font-mono font-bold text-app-text">
+                        {comparison.timeoutRateDeltaPercent >= 0 ? `+${comparison.timeoutRateDeltaPercent}%` : `${comparison.timeoutRateDeltaPercent}%`}
+                      </div>
+                    </div>
+                    <div className="p-3 border border-app-border rounded-instrument-sm">
+                      <div className="text-xs text-app-muted">Missing Devices</div>
+                      <div className="font-mono font-bold text-red-500">
+                        {comparison.missingDeviceIds.length > 0
+                          ? comparison.missingDeviceIds.map((id) => `ID:${id}`).join(", ")
+                          : "None"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {snapshots.length === 0 ? (
+            <div className="text-center py-12 text-app-muted text-sm">
+              No diagnostic snapshots captured yet. Capture a baseline after scanning devices to compare performance over time.
+            </div>
+          ) : (
+            <div className="border border-app-border rounded-instrument-sm overflow-hidden">
+              {snapshots.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-app-border last:border-0 text-sm"
+                >
+                  <div>
+                    <div className="font-medium text-app-text">{s.label}</div>
+                    <div className="text-xs text-app-muted font-mono">
+                      {new Date(s.capturedAt).toLocaleString()} · Online {s.onlineCount}/{s.deviceCount} · Avg Latency {s.averageLatencyMs !== null ? `${s.averageLatencyMs}ms` : "—"} · Timeout Rate {s.timeoutRatePercent}%
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => persistSnapshots(snapshots.filter((item) => item.id !== s.id))}
+                    className="text-xs text-red-500 hover:text-red-600"
+                  >
+                    Delete
+                  </button>
+                </div>
               ))}
             </div>
           )}

@@ -71,7 +71,7 @@ function ModbusDeviceNode({ data }: NodeProps<ModbusDeviceNodeData>) {
 
   return (
     <div
-      className={`px-4 py-3 instrument-panel border-[3px] ${colors.bg} ${colors.border} min-w-[160px] shadow-panel transition-all hover:scale-105 active:scale-95`}
+      className={`px-4 py-3 instrument-panel border-2 ${colors.bg} ${colors.border} min-w-[160px] transition-colors`}
     >
       {/* Input handle (left) */}
       <Handle

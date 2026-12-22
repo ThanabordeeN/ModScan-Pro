@@ -151,7 +151,7 @@ export default function RemotePage() {
         </div>
       )}
 
-      <div className="instrument-panel shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+      <div className="instrument-panel overflow-hidden">
         {/* ... (Rest of the UI) */}
         <div className="p-6">
           <div className="flex items-center justify-between mb-8">
@@ -213,7 +213,7 @@ export default function RemotePage() {
                 <button
                   onClick={toggleTunnel}
                   disabled={loading || !password}
-                  className="w-full py-3 px-4 instrument-input bg-instrument-accent hover:bg-instrument-accent/90 disabled:bg-slate-200 dark:disabled:bg-slate-600 disabled:text-slate-400 dark:disabled:text-slate-500 disabled:cursor-not-allowed text-white font-medium transition-all flex items-center justify-center gap-2 shadow-sm shadow-indigo-200"
+                  className="w-full instrument-button-primary flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Power className="w-5 h-5" />
                   {loading ? "Starting Tunnel..." : "Start Remote Access"}

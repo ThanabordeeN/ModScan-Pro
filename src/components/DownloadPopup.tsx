@@ -74,21 +74,14 @@ export default function DownloadPopup({
             transition={{ duration: 0.15 }}
           >
             <div
-              className="relative w-full max-w-lg bg-main-bg border border-border-ui shadow-2xl field-texture overflow-hidden"
+              className="relative w-full max-w-lg bg-app-surface border border-app-border rounded-instrument-lg overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Terminal titlebar */}
-              <div className="terminal-titlebar bg-main-bg flex items-center justify-between px-4 py-3 border-b border-border-ui">
-                <div className="flex items-center gap-3">
-                  <div className="flex gap-1.5">
-                    <div className="w-2.5 h-2.5 rounded-full bg-rose-500/70" />
-                    <div className="w-2.5 h-2.5 rounded-full bg-amber-500/70" />
-                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/70" />
-                  </div>
-                  <span className="text-[10px] font-mono text-muted-text uppercase tracking-tight">
-                    {t.popup_title}
-                  </span>
-                </div>
+              {/* Modal header */}
+              <div className="bg-[var(--surface-2)] flex items-center justify-between px-5 py-3.5 border-b border-app-border">
+                <span className="text-sm font-semibold text-app-text">
+                  {t.popup_title}
+                </span>
                 <button
                   onClick={onClose}
                   className="p-1 hover:bg-border-ui/20 transition-colors"

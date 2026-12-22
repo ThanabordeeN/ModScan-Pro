@@ -18,7 +18,6 @@ import {
   ChevronRight,
   Sun,
   Moon,
-  Languages,
   FlaskConical,
   Heart,
   MessageCircle,
@@ -190,91 +189,123 @@ export default function Navigation() {
         </nav>
 
         {/* Bottom Actions */}
-        <div className="p-2.5 border-t border-app-border">
-          <div className="flex flex-col gap-0.5">
-            {isElectron() && (
-              <>
-                <button
-                  onClick={() => updateAPI.check()}
-                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
-                  title="Check for Updates"
-                >
-                  <RefreshCw className="w-3.5 h-3.5 flex-shrink-0" />
-                  {!collapsed && <span>Update</span>}
-                </button>
-                <button
-                  onClick={() => windowAPI.openNew()}
-                  className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
-                  title={t("nav_new_window")}
-                >
-                  <AppWindow className="w-3.5 h-3.5 flex-shrink-0" />
-                  {!collapsed && <span>New Window</span>}
-                </button>
-              </>
-            )}
-            <button
-              onClick={toggleDemoMode}
-              className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm transition-colors text-xs font-medium ${
-                demoMode
-                  ? "bg-instrument-accent/12 text-instrument-accent"
-                  : "text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5"
-              } ${collapsed ? "justify-center" : ""}`}
-              title={demoMode ? "Hide Demo Devices" : "Show Demo Devices"}
-            >
+        <div className="p-2.5 border-t border-app-border space-y-2">
+          <button
+            onClick={toggleDemoMode}
+            className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-instrument-sm transition-colors text-xs font-medium ${
+              demoMode
+                ? "bg-instrument-accent/12 text-instrument-accent"
+                : "text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5"
+            } ${collapsed ? "justify-center" : ""}`}
+            title={demoMode ? "Hide Demo Devices" : "Show Demo Devices"}
+          >
+            <span className="flex items-center gap-2.5">
               <FlaskConical className="w-3.5 h-3.5 flex-shrink-0" />
-              {!collapsed && <span>Demo Devices</span>}
-            </button>
+              {!collapsed && <span>Demo Mode</span>}
+            </span>
+            {!collapsed && (
+              <span
+                className={`h-4 w-7 rounded-full p-0.5 transition-colors ${
+                  demoMode ? "bg-instrument-accent" : "bg-slate-300 dark:bg-slate-600"
+                }`}
+              >
+                <span
+                  className={`block h-3 w-3 rounded-full bg-white transition-transform ${
+                    demoMode ? "translate-x-3" : "translate-x-0"
+                  }`}
+                />
+              </span>
+            )}
+          </button>
+
+          {/* Compact utility row */}
+          <div className={`grid ${collapsed ? "grid-cols-1 gap-1" : "grid-cols-4 gap-1"}`}>
             <button
               onClick={toggleTheme}
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
-              title={theme === "light" ? "Switch to Dark" : "Switch to Light"}
+              className="flex items-center justify-center p-2 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors"
+              title={theme === "light" ? "Dark Mode" : "Light Mode"}
             >
               {theme === "light" ? (
-                <Moon className="w-3.5 h-3.5 flex-shrink-0" />
+                <Moon className="w-3.5 h-3.5" />
               ) : (
-                <Sun className="w-3.5 h-3.5 flex-shrink-0" />
-              )}
-              {!collapsed && (
-                <span>{theme === "light" ? "Dark Mode" : "Light Mode"}</span>
+                <Sun className="w-3.5 h-3.5" />
               )}
             </button>
             <button
               onClick={toggleLanguage}
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
+              className="flex items-center justify-center p-2 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-[11px] font-mono uppercase font-semibold"
               title="Switch Language"
             >
-              <Languages className="w-3.5 h-3.5 flex-shrink-0" />
-              {!collapsed && <span className="uppercase">{language}</span>}
+              {language}
             </button>
-            <button
-              onClick={() => setSupportOpen(true)}
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
-              title="Support the Project"
-            >
-              <Heart className="w-3.5 h-3.5 flex-shrink-0" />
-              {!collapsed && <span>Support</span>}
-            </button>
-            <a
-              href="https://discord.gg/kBD4uD2XtH"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
-              title="Join Discord"
-            >
-              <MessageCircle className="w-3.5 h-3.5 flex-shrink-0" />
-              {!collapsed && <span>Discord</span>}
-            </a>
+            {isElectron() ? (
+              <>
+                <button
+                  onClick={() => updateAPI.check()}
+                  className="flex items-center justify-center p-2 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors"
+                  title="Check for Updates"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={() => windowAPI.openNew()}
+                  className="flex items-center justify-center p-2 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors"
+                  title={t("nav_new_window")}
+                >
+                  <AppWindow className="w-3.5 h-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => setSupportOpen(true)}
+                  className="flex items-center justify-center p-2 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors"
+                  title="Support"
+                >
+                  <Heart className="w-3.5 h-3.5" />
+                </button>
+                <a
+                  href="https://discord.gg/kBD4uD2XtH"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center p-2 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors"
+                  title="Discord"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                </a>
+              </>
+            )}
+          </div>
+
+          <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between"} pt-1 border-t border-app-border`}>
+            {!collapsed && (
+              <div className="flex items-center gap-1">
+                <button
+                  onClick={() => setSupportOpen(true)}
+                  className="px-2 py-1 rounded-instrument-sm text-[11px] text-app-muted hover:text-app-text hover:bg-slate-500/8 transition-colors"
+                >
+                  Support
+                </button>
+                <a
+                  href="https://discord.gg/kBD4uD2XtH"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2 py-1 rounded-instrument-sm text-[11px] text-app-muted hover:text-app-text hover:bg-slate-500/8 transition-colors"
+                >
+                  Discord
+                </a>
+              </div>
+            )}
             <button
               onClick={() => setCollapsed(!collapsed)}
-              className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors text-xs font-medium"
+              className="p-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/8 dark:hover:bg-white/5 transition-colors"
               title={collapsed ? "Expand" : "Collapse"}
             >
               {collapsed ? (
-                <ChevronRight className="w-3.5 h-3.5 flex-shrink-0" />
+                <ChevronRight className="w-3.5 h-3.5" />
               ) : (
-                <ChevronLeft className="w-3.5 h-3.5 flex-shrink-0" />
+                <ChevronLeft className="w-3.5 h-3.5" />
               )}
-              {!collapsed && <span>Collapse</span>}
             </button>
           </div>
         </div>

@@ -46,16 +46,11 @@ export default function ScanPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex items-center gap-3 mb-8">
-        <div className="p-2 instrument-panel bg-instrument-accent/5 border-instrument-accent/20 text-instrument-accent flex items-center justify-center">
-          <Search className="w-6 h-6" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-app-text">
-            {t("scan_title")}
-          </h1>
-          <p className="text-sm text-app-muted">{t("scan_subtitle")}</p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold text-app-text">
+          {t("scan_title")}
+        </h1>
+        <p className="text-sm text-app-muted mt-0.5">{t("scan_subtitle")}</p>
       </div>
 
       {/* Connection Settings */}
@@ -129,16 +124,16 @@ export default function ScanPage() {
           <button
             onClick={startScan}
             disabled={isScanning || !isConnectionReady}
-            className="flex-1 instrument-button-primary flex items-center justify-center gap-2 shadow-sm"
+            className="flex-1 instrument-button-primary flex items-center justify-center gap-2"
           >
             {isScanning ? (
               <>
-                <Loader2 className="w-5 h-5 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin" />
                 {t("scan_scanning")} {scanProgress}%
               </>
             ) : (
               <>
-                <Search className="w-5 h-5" />
+                <Search className="w-4 h-4" />
                 {t("scan_start_btn")}
               </>
             )}
@@ -146,7 +141,7 @@ export default function ScanPage() {
           {isScanning && (
             <button
               onClick={cancelScan}
-              className="px-6 instrument-button bg-red-600 hover:bg-red-700 text-white border-transparent flex items-center justify-center gap-2 shadow-sm"
+              className="px-6 instrument-button bg-red-600 hover:bg-red-700 text-white border-transparent flex items-center justify-center gap-2"
             >
               <XCircle className="w-5 h-5" />
               {t("scan_cancel_btn")}

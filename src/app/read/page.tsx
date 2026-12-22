@@ -12,7 +12,6 @@ import {
   Clock,
   Loader2,
   Settings2,
-  Search,
 } from "lucide-react";
 import ConnectionSettings from "@/components/ConnectionSettings";
 import RegisterCard from "@/components/RegisterCard";
@@ -274,14 +273,9 @@ export default function ReadPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex items-center gap-3 mb-8">
-        <div className="p-2 instrument-panel bg-instrument-accent/5 border-instrument-accent/20 text-instrument-accent flex items-center justify-center">
-          <LayoutGrid className="w-6 h-6" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-app-text">{t("nav_read")}</h1>
-          <p className="text-sm text-app-muted">{t("dashboard_subtitle")}</p>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold text-app-text">{t("nav_read")}</h1>
+        <p className="text-sm text-app-muted mt-0.5">{t("dashboard_subtitle")}</p>
       </div>
 
       <ConnectionSettings />
@@ -290,15 +284,12 @@ export default function ReadPage() {
       {scannedDevices.length > 0 && !polling && (
         <div className="instrument-panel p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-app-text flex items-center gap-2">
-              <div className="p-1 instrument-panel bg-instrument-accent/5 border-instrument-accent/20 text-instrument-accent">
-                <Search className="w-4 h-4" />
-              </div>
+            <h2 className="text-base font-semibold text-app-text">
               {t("nav_scan") || "Scanned Devices"}
             </h2>
-            <span className="text-sm text-slate-500 dark:text-slate-400">Click to add as monitoring card</span>
+            <span className="text-xs text-app-muted">Click to add as monitoring card</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {scannedDevices.map((device) => {
               const deviceExists = cards.some((c) => c.slaveAddress === device.address);
               return (
@@ -306,10 +297,10 @@ export default function ReadPage() {
                   key={device.address}
                   onClick={() => { setSelectedSlaveId(device.address); addCard(device.address); }}
                   disabled={deviceExists}
-                  className={`flex flex-col items-start p-4 instrument-panel border transition-all text-left w-full relative overflow-hidden ${
+                  className={`flex flex-col items-start p-4 instrument-panel transition-colors text-left w-full relative ${
                     deviceExists
-                      ? "bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 opacity-60 cursor-not-allowed"
-                      : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 group"
+                      ? "bg-[var(--surface-2)] opacity-60 cursor-not-allowed"
+                      : "hover:border-instrument-accent/60"
                   }`}
                 >
                   {deviceExists && (

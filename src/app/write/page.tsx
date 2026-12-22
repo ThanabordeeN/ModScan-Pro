@@ -512,7 +512,7 @@ export default function WritePage() {
         <button
           onClick={handleWrite}
           disabled={writing || !isConnectionReady}
-          className="w-full py-3 px-4 instrument-input bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white font-medium transition-all duration-200 flex items-center justify-center gap-2 shadow-sm"
+          className="w-full instrument-button-primary flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {writing ? (
             <>

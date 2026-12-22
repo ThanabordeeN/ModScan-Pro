@@ -7,7 +7,6 @@ import {
   XCircle,
   AlertTriangle,
   Info,
-  Activity,
   Send,
   Loader2,
   ArrowLeftRight,
@@ -390,16 +389,11 @@ export default function ChangeAddressPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex items-center gap-3 mb-8">
-        <div className="p-2 instrument-panel bg-instrument-accent/5 border-instrument-accent/20 text-instrument-accent flex items-center justify-center">
-          <Activity className="w-6 h-6" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-app-text">
-            {t("change_id_title")}
-          </h1>
-          <p className="text-sm text-app-muted">{t("change_id_subtitle")}</p>
-        </div>
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-app-text">
+          {t("change_id_title")}
+        </h1>
+        <p className="text-sm text-app-muted mt-0.5">{t("change_id_subtitle")}</p>
       </div>
 
       <ConnectionSettings disabled={changing} />
@@ -447,7 +441,7 @@ export default function ChangeAddressPage() {
                 }}
                 className={`px-3 py-1.5 instrument-input font-mono text-sm transition-all ${
                   slaveId === device.address
-                    ? "bg-instrument-accent text-white shadow-sm"
+                    ? "bg-instrument-accent text-white"
                     : "instrument-button"
                 }`}
               >

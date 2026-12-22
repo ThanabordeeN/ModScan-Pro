@@ -123,7 +123,7 @@ export default function RemoteGuard({ children }: { children: ReactNode }) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3.5 px-4 instrument-panel bg-instrument-accent hover:bg-instrument-accent/90 text-white font-semibold shadow-lg shadow-instrument-accent/20 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full instrument-button-primary disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? "Verifying..." : "Authenticate"}
             </button>

@@ -47,7 +47,7 @@ export default function RegisterCell({
 
   if (isEditing) {
     return (
-      <div className="text-center p-1.5 rounded-instrument border bg-white dark:bg-slate-800 shadow-sm">
+      <div className="text-center p-1.5 rounded-instrument-sm border border-app-border bg-app-surface">
         <div className="text-[10px] text-slate-400 dark:text-slate-500 leading-none mb-1 truncate">
           Reg {regAddr}
         </div>
@@ -88,10 +88,10 @@ export default function RegisterCell({
 
   return (
     <div
-      className={`relative group w-full text-center p-1.5 rounded-instrument border transition-all ${
+      className={`relative group w-full text-center p-1.5 rounded-instrument-sm border transition-colors ${
         isSelected
-          ? "bg-emerald-50 dark:bg-emerald-900/20 ring-2 shadow-sm"
-          : "bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-700"
+          ? "bg-emerald-500/10 ring-1"
+          : "bg-[var(--surface-2)] border-app-border"
       }`}
       style={wrapperStyle}
     >

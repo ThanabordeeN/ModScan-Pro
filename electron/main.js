@@ -17,7 +17,7 @@ const logger = require('./logger');
 // Multi-window manager: windowId -> BrowserWindow
 const windowManager = new Map();
 let server;
-const PORT = 3456; // Use a fixed port for the local server
+const PORT = Number(process.env.MODSCAN_PORT) || 3456; // Use configurable or default local port
 
 // Get the correct path for static files
 function getStaticPath() {

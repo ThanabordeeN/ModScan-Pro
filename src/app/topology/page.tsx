@@ -17,7 +17,6 @@ import ReactFlow, {
 } from "reactflow";
 import "reactflow/dist/style.css";
 import {
-  Network,
   Search,
   Info,
   Activity,
@@ -482,17 +481,12 @@ function TopologyCanvas() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3 mb-8">
-        <div className="flex items-center gap-3">
-          <div className="p-2 instrument-panel bg-instrument-accent/5 border-instrument-accent/20 text-instrument-accent flex items-center justify-center">
-            <Network className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-app-text">
-              {t("topo_title")}
-            </h1>
-            <p className="text-sm text-app-muted">{t("topo_subtitle")}</p>
-          </div>
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-app-text">
+            {t("topo_title")}
+          </h1>
+          <p className="text-sm text-app-muted mt-0.5">{t("topo_subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">

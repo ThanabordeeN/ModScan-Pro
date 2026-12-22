@@ -9,13 +9,10 @@ import {
   XCircle,
   CheckCircle2,
   Clock,
-  Tag,
   Download,
   AppWindow,
   FileSpreadsheet,
-  FileText,
   Printer,
-  Cpu,
 } from "lucide-react";
 import { useProject } from "@/context/ProjectContext";
 import { useModbus } from "@/context/ModbusContext";
@@ -40,6 +37,8 @@ import {
   buildWorkspaceFromProfile,
 } from "@/lib/device-profiles";
 
+type ProjectTab = "workspace" | "profiles" | "report";
+
 function downloadTextFile(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
@@ -51,7 +50,7 @@ function downloadTextFile(filename: string, content: string, mimeType: string) {
 }
 
 export default function ProjectsPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const {
     currentProject,
     projectFilePath,
@@ -92,6 +91,7 @@ export default function ProjectsPage() {
     setSelectedSlaveId,
   } = useModbus();
 
+  const [activeTab, setActiveTab] = useState<ProjectTab>("workspace");
   const [projectName, setProjectName] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
   const [projectNotes, setProjectNotes] = useState("");
@@ -110,7 +110,6 @@ export default function ProjectsPage() {
   const [profileSlaveId, setProfileSlaveId] = useState(1);
   const registerFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Load current project values into form
   useEffect(() => {
     if (currentProject) {
       setProjectName(currentProject.name);
@@ -119,13 +118,11 @@ export default function ProjectsPage() {
     }
   }, [currentProject]);
 
-  // Load recent projects on mount
   useEffect(() => {
     refreshRecentProjects();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Update window title when project changes
   useEffect(() => {
     if (currentProject?.name) {
       windowAPI.setTitle(currentProject.name);
@@ -214,7 +211,6 @@ export default function ProjectsPage() {
     }
   };
 
-  // When a project is loaded, apply its settings to the Modbus context
   useEffect(() => {
     if (currentProject) {
       if (currentProject.connection) {
@@ -272,7 +268,8 @@ export default function ProjectsPage() {
     }
   };
 
-  const selectedProfile = getDeviceProfileById(selectedProfileId) || DEVICE_PROFILES[0];
+  const selectedProfile =
+    getDeviceProfileById(selectedProfileId) || DEVICE_PROFILES[0];
 
   const handleApplyProfile = () => {
     const built = buildWorkspaceFromProfile(selectedProfile, profileSlaveId);
@@ -301,19 +298,25 @@ export default function ProjectsPage() {
 
   const handleExportRegisterCsv = () => {
     const csv = exportRegisterMapCsv(registerAliases, deviceAliases);
-    const slug = (projectName.trim() || "modscan-registers").toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
+    const slug = (projectName.trim() || "modscan-registers")
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, "-");
     downloadTextFile(`${slug}-register-map.csv`, csv, "text/csv;charset=utf-8;");
     showMessage("success", `Exported ${registerAliasCount} register aliases (CSV)`);
   };
 
   const handleExportRegisterJson = () => {
     const json = exportRegisterMapJson(registerAliases, deviceAliases);
-    const slug = (projectName.trim() || "modscan-registers").toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
+    const slug = (projectName.trim() || "modscan-registers")
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, "-");
     downloadTextFile(`${slug}-register-map.json`, json, "application/json;charset=utf-8;");
     showMessage("success", `Exported ${registerAliasCount} register aliases (JSON)`);
   };
 
-  const handleImportRegisterFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportRegisterFile = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -356,7 +359,8 @@ export default function ProjectsPage() {
     }
 
     return buildCommissioningReportData({
-      projectName: projectName.trim() || currentProject?.name || "Modbus Field Commissioning",
+      projectName:
+        projectName.trim() || currentProject?.name || "Modbus Field Commissioning",
       customerName,
       engineerName,
       notes: projectNotes,
@@ -388,8 +392,14 @@ export default function ProjectsPage() {
           return;
         }
       }
-      const slug = report.projectName.toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
-      downloadTextFile(`${slug}-commissioning-report.html`, html, "text/html;charset=utf-8;");
+      const slug = report.projectName
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]+/g, "-");
+      downloadTextFile(
+        `${slug}-commissioning-report.html`,
+        html,
+        "text/html;charset=utf-8;",
+      );
       showMessage("success", "Exported commissioning report (HTML)");
     } finally {
       setIsGeneratingReport(false);
@@ -401,377 +411,443 @@ export default function ProjectsPage() {
     try {
       const report = await buildReport();
       const csv = renderCommissioningReportCsv(report);
-      const slug = report.projectName.toLowerCase().replace(/[^a-z0-9-_]+/g, "-");
-      downloadTextFile(`${slug}-commissioning-report.csv`, csv, "text/csv;charset=utf-8;");
+      const slug = report.projectName
+        .toLowerCase()
+        .replace(/[^a-z0-9-_]+/g, "-");
+      downloadTextFile(
+        `${slug}-commissioning-report.csv`,
+        csv,
+        "text/csv;charset=utf-8;",
+      );
       showMessage("success", "Exported commissioning report (CSV)");
     } finally {
       setIsGeneratingReport(false);
     }
   };
 
+  const tabs: { id: ProjectTab; label: string }[] = [
+    { id: "workspace", label: language === "th" ? "โปรเจกต์ & อุปกรณ์" : "Workspace & Devices" },
+    { id: "profiles", label: "Device Profile Library" },
+    { id: "report", label: "Commissioning Report" },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div className="flex items-center gap-3 mb-8">
-        <div className="p-2 instrument-panel bg-instrument-accent/5 border-instrument-accent/20 text-instrument-accent flex items-center justify-center">
-          <FolderOpen className="w-6 h-6" />
-        </div>
+      {/* Compact Header with Primary Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-app-text">
+          <h1 className="text-2xl font-semibold text-app-text">
             {t("project_title")}
           </h1>
-          <p className="text-sm text-app-muted">{t("project_subtitle")}</p>
-        </div>
-      </div>
-
-      {/* Status Message */}
-      {message && (
-        <div
-          className={`p-4 instrument-input flex items-center gap-2 transition-all ${
-            message.type === "success"
-              ? "bg-emerald-50 dark:instrument-accent/20 border instrument-accent dark:instrument-accent instrument-accent dark:instrument-accent"
-              : "bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400"
-          }`}
-        >
-          {message.type === "success" ? (
-            <CheckCircle2 className="w-5 h-5" />
-          ) : (
-            <XCircle className="w-5 h-5" />
-          )}
-          <span className="font-medium">{message.text}</span>
-        </div>
-      )}
-
-      {/* Current Project Info */}
-      {currentProject && (
-        <div className="instrument-panel p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <FolderOpen className="w-5 h-5 instrument-accent dark:instrument-accent" />
-              {t("project_current")}
-            </h2>
-            <button
-              onClick={clearProject}
-              className="text-xs text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-            >
-              {t("project_clear")}
-            </button>
-          </div>
-          <div className="space-y-1 text-sm">
-            <p>
-              <span className="font-medium text-slate-700 dark:text-slate-300">
-                {t("project_name")}:
-              </span>{" "}
-              {currentProject.name}
-            </p>
-            {currentProject.description && (
-              <p>
-                <span className="font-medium text-slate-700 dark:text-slate-300">
-                  {t("project_description")}:
-                </span>{" "}
-                {currentProject.description}
-              </p>
-            )}
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {currentProject.devices?.length || 0}{" "}
-              {t("project_devices").toLowerCase()} ·{" "}
-              {currentProject.readRanges?.length || 0} read ranges ·{" "}
-              {currentProject.scannedDevices?.length || 0}{" "}
-              {t("project_scanned_devices").toLowerCase()}
-            </p>
-            {projectFilePath && (
-              <p className="text-xs text-slate-400 dark:text-slate-500 font-mono truncate">
-                {projectFilePath}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Save/Load Actions */}
-      <div className="instrument-panel p-6">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-4">
-          {t("project_save")}/{t("project_load")}
-        </h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-          <div>
-            <label className="instrument-label mb-2">{t("project_name")}</label>
-            <input
-              type="text"
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-              placeholder="My Modbus Project"
-              className="instrument-input w-full"
-            />
-          </div>
-          <div>
-            <label className="instrument-label mb-2">
-              {t("project_description")}
-            </label>
-            <input
-              type="text"
-              value={projectDescription}
-              onChange={(e) => setProjectDescription(e.target.value)}
-              placeholder="Optional description..."
-              className="instrument-input w-full"
-            />
-          </div>
+          <p className="text-sm text-app-muted mt-0.5">{t("project_subtitle")}</p>
         </div>
 
-        {/* Topology Notes */}
-        <div className="mb-6">
-          <label className="instrument-label mb-2">
-            {t("project_topology_notes")}
-          </label>
-          <textarea
-            value={projectNotes}
-            onChange={(e) => setProjectNotes(e.target.value)}
-            placeholder={t("project_topology_placeholder")}
-            rows={3}
-            className="instrument-input w-full text-sm resize-y"
-          />
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          <button
-            onClick={handleSave}
-            disabled={isSaving || !projectName.trim()}
-            className="instrument-button-primary flex items-center gap-2 px-4 py-2 shadow-sm"
-          >
-            <Download className="w-4 h-4" />
-            {isSaving ? t("common_loading") : t("project_save")}
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleLoad}
             disabled={isLoading}
-            className="instrument-button flex items-center gap-2 px-4 py-2"
+            className="instrument-button flex items-center gap-2"
           >
             <Upload className="w-4 h-4" />
             {isLoading ? t("common_loading") : t("project_load")}
           </button>
+          <button
+            onClick={handleSave}
+            disabled={isSaving || !projectName.trim()}
+            className="instrument-button-primary flex items-center gap-2 disabled:opacity-50"
+          >
+            <Download className="w-4 h-4" />
+            {isSaving ? t("common_loading") : t("project_save")}
+          </button>
         </div>
       </div>
 
-      {/* Device Aliases */}
-      <div className="instrument-panel p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Tag className="w-5 h-5 instrument-accent dark:instrument-accent" />
-            {t("project_devices")}
-          </h2>
+      {/* Status Banner */}
+      {message && (
+        <div
+          className={`px-4 py-3 rounded-instrument-sm border flex items-center gap-2.5 text-sm font-medium ${
+            message.type === "success"
+              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+              : "bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300"
+          }`}
+        >
+          {message.type === "success" ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+          ) : (
+            <XCircle className="w-4 h-4 shrink-0" />
+          )}
+          <span>{message.text}</span>
         </div>
+      )}
 
-        {/* Scanned Devices Quick Add */}
-        {scannedDevices.length > 0 && (
-          <div className="mb-4 p-3 instrument-panel bg-instrument-accent/5 border-instrument-accent/20">
-            <p className="text-xs font-medium text-app-text mb-2">
-              Add from scanned devices:
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {scannedDevices.map((device) => {
-                const hasAlias = deviceAliases.some(
-                  (d) => d.slaveId === device.address,
-                );
-                return (
-                  <button
-                    key={device.address}
-                    onClick={() => handleAddFromScanned(device.address)}
-                    disabled={hasAlias}
-                    className={`px-3 py-1.5 instrument-input font-mono text-sm transition-all ${
-                      hasAlias
-                        ? "opacity-50 cursor-not-allowed"
-                        : "instrument-button"
-                    }`}
-                  >
-                    ID: {device.address} {hasAlias && "✓"}
-                  </button>
-                );
-              })}
-            </div>
+      {/* Active Project Strip */}
+      {currentProject && (
+        <div className="instrument-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <FolderOpen className="w-4 h-4 text-instrument-accent shrink-0" />
+            <span className="text-sm font-semibold text-app-text truncate">
+              {currentProject.name}
+            </span>
+            <span className="text-xs text-app-muted font-mono">
+              {deviceAliases.length} devices · {registerAliasCount} registers
+            </span>
+            {projectFilePath && (
+              <span className="hidden md:inline text-xs text-app-muted font-mono truncate max-w-xs">
+                {projectFilePath}
+              </span>
+            )}
           </div>
-        )}
+          <button
+            onClick={clearProject}
+            className="text-xs text-app-muted hover:text-red-500 transition-colors"
+          >
+            {t("project_clear")}
+          </button>
+        </div>
+      )}
 
-        {/* Aliases List */}
-        {deviceAliases.length > 0 && (
-          <div className="mb-4 border border-slate-200 dark:border-slate-700 rounded-instrument overflow-hidden">
-            {/* Table Header */}
-            <div className="grid grid-cols-[80px_1fr_1fr_40px] gap-0 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-              <div className="px-3 py-2">{t("project_slave_id")}</div>
-              <div className="px-3 py-2 border-l border-slate-200 dark:border-slate-700">{t("project_alias")}</div>
-              <div className="px-3 py-2 border-l border-slate-200 dark:border-slate-700">Technical Remark</div>
-              <div className="px-3 py-2 border-l border-slate-200 dark:border-slate-700" />
+      {/* Segmented Control */}
+      <div className="inline-flex p-1 rounded-instrument-sm bg-slate-200/60 dark:bg-white/5 border border-app-border">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-3.5 py-1.5 rounded-[6px] text-xs font-medium transition-all ${
+              activeTab === tab.id
+                ? "bg-app-surface text-app-text"
+                : "text-app-muted hover:text-app-text"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab 1: Workspace & Devices (2-column desktop layout) */}
+      {activeTab === "workspace" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: Project Metadata & Recent */}
+          <div className="lg:col-span-5 space-y-6">
+            <div className="instrument-panel p-6 space-y-4">
+              <h2 className="text-base font-semibold text-app-text">
+                {t("project_current")}
+              </h2>
+              <div>
+                <label className="instrument-label mb-1.5">
+                  {t("project_name")}
+                </label>
+                <input
+                  type="text"
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                  placeholder="My Modbus Project"
+                  className="instrument-input w-full"
+                />
+              </div>
+              <div>
+                <label className="instrument-label mb-1.5">
+                  {t("project_description")}
+                </label>
+                <input
+                  type="text"
+                  value={projectDescription}
+                  onChange={(e) => setProjectDescription(e.target.value)}
+                  placeholder="Optional description..."
+                  className="instrument-input w-full"
+                />
+              </div>
+              <div>
+                <label className="instrument-label mb-1.5">
+                  {t("project_topology_notes")}
+                </label>
+                <textarea
+                  value={projectNotes}
+                  onChange={(e) => setProjectNotes(e.target.value)}
+                  placeholder={t("project_topology_placeholder")}
+                  rows={3}
+                  className="w-full rounded-instrument-sm border border-[var(--border-strong)] bg-app-surface px-3 py-2 text-sm text-app-text focus:border-instrument-accent focus:outline-none resize-y"
+                />
+              </div>
             </div>
-            {/* Rows */}
-            {deviceAliases.map((device, i) => (
-              <div
-                key={device.slaveId}
-                className={`grid grid-cols-[80px_1fr_1fr_40px] gap-0 items-center ${i !== deviceAliases.length - 1 ? "border-b border-slate-200 dark:border-slate-700" : ""}`}
-              >
-                <div className="px-3 py-2 font-mono font-bold text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/50">
-                  ID: {device.slaveId}
-                </div>
-                <div className="border-l border-slate-200 dark:border-slate-700">
-                  <input
-                    type="text"
-                    value={device.alias}
-                    onChange={(e) => setAlias(device.slaveId, e.target.value, device.description, device.remark)}
-                    placeholder={t("project_alias") + "..."}
-                    className="w-full px-3 py-2 bg-transparent text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:bg-amber-50 dark:focus:bg-amber-900/10"
-                  />
-                </div>
-                <div className="border-l border-slate-200 dark:border-slate-700">
-                  <input
-                    type="text"
-                    value={device.remark || ""}
-                    onChange={(e) => setAlias(device.slaveId, device.alias, device.description, e.target.value)}
-                    placeholder="Model, terminal..."
-                    className="w-full px-3 py-2 bg-transparent text-slate-500 dark:text-slate-400 text-xs focus:outline-none focus:bg-slate-50 dark:focus:bg-slate-800/50"
-                  />
-                </div>
-                <div className="border-l border-slate-200 dark:border-slate-700 flex items-center justify-center">
-                  <button
-                    onClick={() => removeAlias(device.slaveId)}
-                    className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                    title="Remove"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+
+            {recentProjects.length > 0 && (
+              <div className="instrument-panel p-6">
+                <h2 className="text-base font-semibold text-app-text flex items-center gap-2 mb-3">
+                  <Clock className="w-4 h-4 text-app-muted" />
+                  {t("project_recent")}
+                </h2>
+                <div className="divide-y divide-app-border">
+                  {recentProjects.map((project, index) => (
+                    <div
+                      key={index}
+                      className="py-2.5 flex items-center justify-between gap-3"
+                    >
+                      <button
+                        onClick={() =>
+                          project.filePath ? handleLoadRecent(project.filePath) : null
+                        }
+                        disabled={!project.filePath || isLoading}
+                        className="flex-1 text-left min-w-0 disabled:opacity-50 group"
+                      >
+                        <p className="text-sm font-medium text-app-text group-hover:text-instrument-accent transition-colors truncate">
+                          {project.name}
+                        </p>
+                        <p className="text-xs text-app-muted truncate">
+                          {new Date(project.lastOpened).toLocaleString()}
+                        </p>
+                      </button>
+
+                      {isElectron() && project.filePath && (
+                        <button
+                          onClick={() => windowAPI.openNew(project.filePath!)}
+                          className="p-1.5 rounded-instrument-sm text-app-muted hover:text-app-text hover:bg-slate-500/10 transition-colors shrink-0"
+                          title={t("project_open_new_window")}
+                        >
+                          <AppWindow className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
+            )}
           </div>
-        )}
 
-        {/* Add New Alias */}
-        <div className="flex items-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-700">
-          <div className="w-24">
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-              {t("project_slave_id")}
-            </label>
-            <input
-              type="number"
-              min={1}
-              max={247}
-              value={newAliasId}
-              onChange={(e) =>
-                setNewAliasId(
-                  Math.min(247, Math.max(1, Number(e.target.value))),
-                )
-              }
-              className="bg-white dark:bg-slate-800 w-full px-3 py-1.5 instrument-input border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50"
-            />
-          </div>
-          <div className="flex-1">
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-              {t("project_alias")}
-            </label>
-            <input
-              type="text"
-              value={newAliasName}
-              onChange={(e) => setNewAliasName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && handleAddAlias()}
-              placeholder="e.g. เซ็นเซอร์อุณหภูมิเตาเผา 1"
-              className="instrument-input w-full"
-            />
-          </div>
-          <button
-            onClick={handleAddAlias}
-            disabled={!newAliasName.trim()}
-            className="instrument-button flex items-center gap-1 px-3 py-1.5 transition-colors disabled:opacity-50"
-          >
-            <Plus className="w-4 h-4" />
-            {t("project_add_device")}
-          </button>
-        </div>
-
-        {deviceAliases.length === 0 && (
-          <p className="text-sm text-slate-400 dark:text-slate-500 mt-4 text-center py-4">
-            {t("project_no_devices")}
-          </p>
-        )}
-      </div>
-
-      {/* Device Profile Library */}
-      <div className="instrument-panel p-6">
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Cpu className="w-5 h-5 instrument-accent dark:instrument-accent" />
-            Device Profile Library
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Apply pre-configured Modbus register maps for industrial energy meters and analyzers directly to a Slave ID.
-          </p>
-        </div>
-
-        <div className="flex flex-col md:flex-row items-end gap-3 mb-4">
-          <div className="flex-1 w-full">
-            <label className="instrument-label mb-1">Device Profile</label>
-            <select
-              value={selectedProfileId}
-              onChange={(e) => setSelectedProfileId(e.target.value)}
-              className="instrument-input w-full"
-            >
-              {DEVICE_PROFILES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.manufacturer} {p.model} — {p.category} ({p.verificationStatus})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="w-full md:w-28">
-            <label className="instrument-label mb-1">Slave ID</label>
-            <input
-              type="number"
-              min={1}
-              max={247}
-              value={profileSlaveId}
-              onChange={(e) =>
-                setProfileSlaveId(Math.min(247, Math.max(1, Number(e.target.value))))
-              }
-              className="instrument-input w-full"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={handleApplyProfile}
-            className="instrument-button-primary flex items-center gap-2 px-4 py-2 text-sm whitespace-nowrap"
-          >
-            <Plus className="w-4 h-4" />
-            Apply Profile
-          </button>
-        </div>
-
-        <div className="text-xs text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-instrument p-3 bg-slate-50 dark:bg-slate-800/40">
-          <div className="font-medium text-slate-700 dark:text-slate-200 mb-1">
-            {selectedProfile.manualReference} · Default: {selectedProfile.defaultBaudRate} bps / {selectedProfile.defaultParity}
-          </div>
-          <div className="flex flex-wrap gap-1.5 mt-2">
-            {selectedProfile.registers.map((r) => (
-              <span
-                key={`${r.functionCode}-${r.address}`}
-                className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px]"
-              >
-                FC0{r.functionCode} @{r.address}: {r.name} ({r.unit})
+          {/* Right: Device Aliases */}
+          <div className="lg:col-span-7 instrument-panel p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold text-app-text">
+                {t("project_devices")}
+              </h2>
+              <span className="text-xs font-mono text-app-muted">
+                {deviceAliases.length} configured
               </span>
-            ))}
+            </div>
+
+            {scannedDevices.length > 0 && (
+              <div className="p-3 rounded-instrument-sm bg-[var(--surface-2)] border border-app-border">
+                <p className="text-xs font-medium text-app-muted mb-2">
+                  Add from scanned devices:
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {scannedDevices.map((device) => {
+                    const hasAlias = deviceAliases.some(
+                      (d) => d.slaveId === device.address,
+                    );
+                    return (
+                      <button
+                        key={device.address}
+                        onClick={() => handleAddFromScanned(device.address)}
+                        disabled={hasAlias}
+                        className={`px-2.5 py-1 rounded-instrument-sm border font-mono text-xs transition-colors ${
+                          hasAlias
+                            ? "opacity-50 cursor-not-allowed border-app-border text-app-muted"
+                            : "border-[var(--border-strong)] bg-app-surface text-app-text hover:border-instrument-accent"
+                        }`}
+                      >
+                        ID {device.address} {hasAlias && "· Added"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {deviceAliases.length > 0 ? (
+              <div className="border border-app-border rounded-instrument-sm overflow-hidden">
+                <div className="grid grid-cols-[72px_1fr_1fr_36px] bg-[var(--surface-2)] border-b border-app-border text-xs font-semibold text-app-muted">
+                  <div className="px-3 py-2">{t("project_slave_id")}</div>
+                  <div className="px-3 py-2 border-l border-app-border">{t("project_alias")}</div>
+                  <div className="px-3 py-2 border-l border-app-border">Remark</div>
+                  <div className="px-2 py-2 border-l border-app-border" />
+                </div>
+                {deviceAliases.map((device, i) => (
+                  <div
+                    key={device.slaveId}
+                    className={`grid grid-cols-[72px_1fr_1fr_36px] items-center ${i !== deviceAliases.length - 1 ? "border-b border-app-border" : ""}`}
+                  >
+                    <div className="px-3 py-2 font-mono font-semibold text-xs text-app-muted">
+                      ID {device.slaveId}
+                    </div>
+                    <div className="border-l border-app-border">
+                      <input
+                        type="text"
+                        value={device.alias}
+                        onChange={(e) =>
+                          setAlias(
+                            device.slaveId,
+                            e.target.value,
+                            device.description,
+                            device.remark,
+                          )
+                        }
+                        placeholder={t("project_alias")}
+                        className="w-full px-3 py-2 bg-transparent text-app-text text-sm focus:outline-none"
+                      />
+                    </div>
+                    <div className="border-l border-app-border">
+                      <input
+                        type="text"
+                        value={device.remark || ""}
+                        onChange={(e) =>
+                          setAlias(
+                            device.slaveId,
+                            device.alias,
+                            device.description,
+                            e.target.value,
+                          )
+                        }
+                        placeholder={t("project_device_remark_placeholder")}
+                        className="w-full px-3 py-2 bg-transparent text-app-muted text-xs focus:outline-none"
+                      />
+                    </div>
+                    <div className="border-l border-app-border flex items-center justify-center">
+                      <button
+                        onClick={() => removeAlias(device.slaveId)}
+                        className="p-1.5 text-app-muted hover:text-red-500 transition-colors"
+                        title="Remove"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-app-muted text-center py-8 border border-dashed border-app-border rounded-instrument-sm">
+                {t("project_no_devices")}
+              </p>
+            )}
+
+            <div className="flex items-end gap-3 pt-3 border-t border-app-border">
+              <div className="w-24">
+                <label className="instrument-label mb-1.5">
+                  {t("project_slave_id")}
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={247}
+                  value={newAliasId}
+                  onChange={(e) =>
+                    setNewAliasId(
+                      Math.min(247, Math.max(1, Number(e.target.value))),
+                    )
+                  }
+                  className="instrument-input w-full"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="instrument-label mb-1.5">
+                  {t("project_alias")}
+                </label>
+                <input
+                  type="text"
+                  value={newAliasName}
+                  onChange={(e) => setNewAliasName(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleAddAlias()}
+                  placeholder={
+                    language === "th"
+                      ? "เช่น มิเตอร์ไฟฟ้าหลัก"
+                      : "e.g. Main Power Meter"
+                  }
+                  className="instrument-input w-full"
+                />
+              </div>
+              <button
+                onClick={handleAddAlias}
+                disabled={!newAliasName.trim()}
+                className="instrument-button flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" />
+                {t("project_add_device")}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Register Map Import / Export */}
-      <div className="instrument-panel p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <FileSpreadsheet className="w-5 h-5 instrument-accent dark:instrument-accent" />
-              Register Map Import / Export
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {registerAliasCount} register {registerAliasCount === 1 ? "alias" : "aliases"} defined in current workspace. Supports CSV (slaveId,fc,address,alias) and JSON.
-            </p>
+      {/* Tab 2: Device Profile Library & Register Map I/O */}
+      {activeTab === "profiles" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 instrument-panel p-6 space-y-4">
+            <div>
+              <h2 className="text-base font-semibold text-app-text">
+                Device Profile Library
+              </h2>
+              <p className="text-xs text-app-muted mt-1">
+                Apply pre-configured register maps directly to a Slave ID.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-end gap-3">
+              <div className="flex-1 w-full">
+                <label className="instrument-label mb-1.5">Device Profile</label>
+                <select
+                  value={selectedProfileId}
+                  onChange={(e) => setSelectedProfileId(e.target.value)}
+                  className="instrument-input w-full"
+                >
+                  {DEVICE_PROFILES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.manufacturer} {p.model} — {p.category} ({p.verificationStatus})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="w-full sm:w-24">
+                <label className="instrument-label mb-1.5">Slave ID</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={247}
+                  value={profileSlaveId}
+                  onChange={(e) =>
+                    setProfileSlaveId(
+                      Math.min(247, Math.max(1, Number(e.target.value))),
+                    )
+                  }
+                  className="instrument-input w-full"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleApplyProfile}
+                className="instrument-button-primary flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                Apply Profile
+              </button>
+            </div>
+
+            <div className="rounded-instrument-sm border border-app-border p-4 bg-[var(--surface-2)]">
+              <div className="text-xs font-medium text-app-text mb-2">
+                {selectedProfile.manualReference} · Default: {selectedProfile.defaultBaudRate} bps / {selectedProfile.defaultParity}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {selectedProfile.registers.map((r) => (
+                  <span
+                    key={`${r.functionCode}-${r.address}`}
+                    className="px-2 py-1 rounded-[6px] bg-app-surface border border-app-border font-mono text-[11px] text-app-muted"
+                  >
+                    FC0{r.functionCode} @{r.address}: {r.name} ({r.unit})
+                  </span>
+                ))}
+              </div>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+
+          <div className="lg:col-span-5 instrument-panel p-6 space-y-4">
+            <div>
+              <h2 className="text-base font-semibold text-app-text">
+                Register Map Import / Export
+              </h2>
+              <p className="text-xs text-app-muted mt-1">
+                {registerAliasCount} register {registerAliasCount === 1 ? "alias" : "aliases"} defined. Supports CSV (<code className="font-mono">slaveId,fc,address,alias</code>) and JSON.
+              </p>
+            </div>
+
             <input
               ref={registerFileInputRef}
               type="file"
@@ -779,149 +855,103 @@ export default function ProjectsPage() {
               onChange={handleImportRegisterFile}
               className="hidden"
             />
-            <button
-              type="button"
-              onClick={() => registerFileInputRef.current?.click()}
-              className="instrument-button flex items-center gap-1.5 px-3 py-1.5 text-sm"
-            >
-              <Upload className="w-4 h-4" />
-              Import CSV / JSON
-            </button>
-            <button
-              type="button"
-              onClick={handleExportRegisterCsv}
-              disabled={registerAliasCount === 0}
-              className="instrument-button flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:opacity-50"
-            >
-              <Download className="w-4 h-4" />
-              Export CSV
-            </button>
-            <button
-              type="button"
-              onClick={handleExportRegisterJson}
-              disabled={registerAliasCount === 0}
-              className="instrument-button flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:opacity-50"
-            >
-              <Download className="w-4 h-4" />
-              Export JSON
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Commissioning Report Generator */}
-      <div className="instrument-panel p-6">
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <FileText className="w-5 h-5 instrument-accent dark:instrument-accent" />
-            Commissioning Report
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Generate a handover report from scanned devices ({scannedDevices.length}), device aliases ({deviceAliases.length}), register labels ({registerAliasCount}), and diagnostic logs.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-          <div>
-            <label className="instrument-label mb-2">Customer / Site</label>
-            <input
-              type="text"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="e.g. ABC Manufacturing"
-              className="instrument-input w-full"
-            />
-          </div>
-          <div>
-            <label className="instrument-label mb-2">Field Engineer</label>
-            <input
-              type="text"
-              value={engineerName}
-              onChange={(e) => setEngineerName(e.target.value)}
-              placeholder="e.g. Thanabordee N."
-              className="instrument-input w-full"
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => handleExportCommissioningHtml(true)}
-            disabled={isGeneratingReport}
-            className="instrument-button-primary flex items-center gap-2 px-4 py-2 text-sm shadow-sm disabled:opacity-50"
-          >
-            <Printer className="w-4 h-4" />
-            Print / Save PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => handleExportCommissioningHtml(false)}
-            disabled={isGeneratingReport}
-            className="instrument-button flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
-          >
-            <Download className="w-4 h-4" />
-            Export HTML Report
-          </button>
-          <button
-            type="button"
-            onClick={handleExportCommissioningCsv}
-            disabled={isGeneratingReport}
-            className="instrument-button flex items-center gap-2 px-4 py-2 text-sm disabled:opacity-50"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            Export CSV Summary
-          </button>
-        </div>
-      </div>
-
-      {/* Recent Projects */}
-      {recentProjects.length > 0 && (
-        <div className="instrument-panel p-6">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-4">
-            <Clock className="w-5 h-5 text-slate-500 dark:text-slate-400" />
-            {t("project_recent")}
-          </h2>
-          <div className="space-y-2">
-            {recentProjects.map((project, index) => (
-              <div
-                key={index}
-                className="group w-full flex items-center justify-between p-3 instrument-input bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors"
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => registerFileInputRef.current?.click()}
+                className="instrument-button flex items-center justify-center gap-2 w-full"
               >
+                <Upload className="w-4 h-4" />
+                Import CSV / JSON
+              </button>
+              <div className="grid grid-cols-2 gap-2.5">
                 <button
-                  onClick={() =>
-                    project.filePath ? handleLoadRecent(project.filePath) : null
-                  }
-                  disabled={!project.filePath || isLoading}
-                  className="flex-1 text-left min-w-0 disabled:opacity-50"
+                  type="button"
+                  onClick={handleExportRegisterCsv}
+                  disabled={registerAliasCount === 0}
+                  className="instrument-button flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
-                  <p className="font-medium text-slate-900 dark:text-slate-100 text-sm group-hover:instrument-accent dark:group-hover:instrument-accent transition-colors">
-                    {project.name}
-                  </p>
-                  {project.filePath && (
-                    <p className="text-xs text-slate-400 dark:text-slate-500 font-mono truncate mt-1">
-                      {project.filePath}
-                    </p>
-                  )}
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                    {new Date(project.lastOpened).toLocaleString()}
-                  </p>
+                  <Download className="w-4 h-4" />
+                  Export CSV
                 </button>
-
-                {isElectron() && project.filePath && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      windowAPI.openNew(project.filePath!);
-                    }}
-                    className="ml-3 p-2 instrument-input text-slate-400 dark:text-slate-500 hover:instrument-accent dark:hover:instrument-accent hover:bg-indigo-50 dark:hover:instrument-accent/20 transition-colors flex-shrink-0"
-                    title={t("project_open_new_window")}
-                  >
-                    <AppWindow className="w-4 h-4" />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handleExportRegisterJson}
+                  disabled={registerAliasCount === 0}
+                  className="instrument-button flex items-center justify-center gap-1.5 disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4" />
+                  Export JSON
+                </button>
               </div>
-            ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3: Commissioning Report */}
+      {activeTab === "report" && (
+        <div className="instrument-panel p-6 max-w-3xl space-y-5">
+          <div>
+            <h2 className="text-base font-semibold text-app-text">
+              Commissioning Report
+            </h2>
+            <p className="text-xs text-app-muted mt-1">
+              Generate a handover report from scanned devices ({scannedDevices.length}), device aliases ({deviceAliases.length}), register labels ({registerAliasCount}), and diagnostic logs.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="instrument-label mb-1.5">Customer / Site</label>
+              <input
+                type="text"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="e.g. ABC Manufacturing"
+                className="instrument-input w-full"
+              />
+            </div>
+            <div>
+              <label className="instrument-label mb-1.5">Field Engineer</label>
+              <input
+                type="text"
+                value={engineerName}
+                onChange={(e) => setEngineerName(e.target.value)}
+                placeholder="e.g. Thanabordee N."
+                className="instrument-input w-full"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => handleExportCommissioningHtml(true)}
+              disabled={isGeneratingReport}
+              className="instrument-button-primary flex items-center gap-2 disabled:opacity-50"
+            >
+              <Printer className="w-4 h-4" />
+              Print / Save PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportCommissioningHtml(false)}
+              disabled={isGeneratingReport}
+              className="instrument-button flex items-center gap-2 disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              Export HTML Report
+            </button>
+            <button
+              type="button"
+              onClick={handleExportCommissioningCsv}
+              disabled={isGeneratingReport}
+              className="instrument-button flex items-center gap-2 disabled:opacity-50"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Export CSV Summary
+            </button>
           </div>
         </div>
       )}

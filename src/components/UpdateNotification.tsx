@@ -89,7 +89,7 @@ export default function UpdateNotification() {
                 <>
                   <button
                     onClick={handleDownload}
-                    className="flex-1 bg-instrument-accent hover:bg-instrument-accent/90 text-white font-bold py-2.5 instrument-panel transition-all shadow-lg shadow-instrument-accent/20 text-sm"
+                    className="flex-1 instrument-button-primary"
                   >
                     {t('update_btn_download')}
                   </button>
@@ -97,7 +97,7 @@ export default function UpdateNotification() {
                     href={`https://github.com/ThanabordeeN/ModScan-Pro/releases/tag/v${updateInfo.version}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 instrument-panel transition-all text-sm font-medium flex items-center gap-1.5"
+                    className="instrument-button flex items-center gap-1.5"
                   >
                     <Download className="w-3.5 h-3.5" />
                     GitHub
@@ -107,7 +107,7 @@ export default function UpdateNotification() {
               {updateInfo.status === 'ready' && (
                 <button
                   onClick={handleInstall}
-                  className="flex-1 bg-instrument-accent hover:bg-instrument-accent/90 text-white font-bold py-2.5 instrument-panel transition-all shadow-lg shadow-instrument-accent/20 text-sm flex items-center justify-center gap-2"
+                  className="flex-1 instrument-button-primary flex items-center justify-center gap-2"
                 >
                   <RefreshCw className="w-4 h-4" />
                   {t('update_btn_install')}
@@ -116,7 +116,7 @@ export default function UpdateNotification() {
               {updateInfo.status === 'error' && (
                 <button
                   onClick={() => updateAPI.check()}
-                  className="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 instrument-panel transition-all text-sm"
+                  className="flex-1 instrument-button"
                 >
                   Retry
                 </button>
